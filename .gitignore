@@ -1,0 +1,19 @@
+# Git에 올리지 않을 파일을 정합니다.
+# 비밀 설정값과 자동 생성 파일을 보호합니다.
+
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.env.local
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.coverage
+htmlcov/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
