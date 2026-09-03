@@ -21,7 +21,7 @@ def sample_job() -> dict:
         "company_name": "JobFlow",
         "position": "Backend Developer",
         "location": "Seoul",
-        "employment_type": "full_time",
+        "employment_type": "정규직",
         "experience_level": "junior",
         "description": "Build APIs",
         "required_skills": ["Python", "FastAPI"],

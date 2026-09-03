@@ -1,4 +1,4 @@
-<!-- JobFlow Ver 1.0의 기능, 설치 방법, 환경변수와 실행 방법을 안내합니다. -->
+<!-- JobFlow Ver 1.1.0의 기능, 설치 방법, 환경변수와 실행 방법을 안내합니다. -->
 
 # JobFlow
 
@@ -8,6 +8,7 @@ JobFlow는 채용공고부터 지원 과정, 할 일, 일정, 지원 문서와 �
 
 - 이메일 회원가입·로그인·로그아웃 및 계정 관리
 - 사용자별 채용공고 CRUD, 검색·필터·정렬·즐겨찾기
+- 채용공고 URL 자동 분석, 공고 수집함 검토 및 선택 공고 Jobs 저장
 - 지원 기록과 전형 단계 관리
 - 공고·지원 기록과 연결되는 Todo 관리
 - 공고 마감·Todo·지원·개인 일정·면접을 통합한 Calendar
@@ -56,6 +57,8 @@ Supabase Dashboard의 SQL Editor에서 `supabase/migrations` 안의 SQL을 번�
 007_create_documents.sql
 008_create_career.sql
 009_create_interviews.sql
+010_create_job_imports.sql
+011_create_job_import_positions.sql
 ```
 
 첨부파일 기능은 `007_create_documents.sql`에서 생성하는 Storage bucket과 정책을 사용합니다.
@@ -124,7 +127,7 @@ cd frontend
 npm.cmd run build
 ```
 
-## Ver 1.0 사용자 흐름
+## Ver 1.1.0 사용자 흐름
 
 ```text
 회원가입 및 로그인

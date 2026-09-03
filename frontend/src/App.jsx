@@ -14,6 +14,7 @@ import ProtectedRoute from './components/auth/ProtectedRoute.jsx'
 import HomePage from './pages/HomePage.jsx'
 import JobsPage from './pages/JobsPage.jsx'
 import JobDetailPage from './pages/JobDetailPage.jsx'
+import JobInboxPage from './pages/JobInboxPage.jsx'
 import InterviewsPage from './pages/InterviewsPage.jsx'
 import InterviewDetailPage from './pages/InterviewDetailPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
@@ -32,6 +33,7 @@ function App() {
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/jobs" element={<ProtectedRoute><JobsPage /></ProtectedRoute>} />
         <Route path="/jobs/:jobId" element={<ProtectedRoute><JobDetailPage /></ProtectedRoute>} />
+        <Route path="/job-inbox" element={<ProtectedRoute><JobInboxPage /></ProtectedRoute>} />
         <Route path="/applications" element={<ProtectedRoute><ApplicationsPage /></ProtectedRoute>} />
         <Route path="/applications/:applicationId" element={<ProtectedRoute><ApplicationDetailPage /></ProtectedRoute>} />
         <Route path="/todos" element={<ProtectedRoute><TodosPage /></ProtectedRoute>} />

@@ -177,3 +177,17 @@ export const updateInterviewQuestion = (token, id, questionId, body) => apiReque
 export const deleteInterviewQuestion = (token, id, questionId) => apiRequest(`/interviews/${id}/questions/${questionId}`, { accessToken: token, method: 'DELETE' })
 export const reorderInterviewQuestions = (token, id, questionIds) => apiRequest(`/interviews/${id}/questions/order`, { accessToken: token, method: 'PUT', body: JSON.stringify({ question_ids: questionIds }) })
 export const getDashboardSummary = (token) => apiRequest('/dashboard/summary', { accessToken: token })
+export const analyzeJobUrl = (token, url) => apiRequest('/job-imports/analyze', { accessToken: token, method: 'POST', body: JSON.stringify({ url }) })
+export function getJobImports(token, params = {}) {
+  const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value !== '' && value != null)).toString()
+  return apiRequest(`/job-imports${query ? `?${query}` : ''}`, { accessToken: token })
+}
+export const createJobImport = (token, body) => apiRequest('/job-imports', { accessToken: token, method: 'POST', body: JSON.stringify(body) })
+export const updateJobImport = (token, id, body) => apiRequest(`/job-imports/${id}`, { accessToken: token, method: 'PATCH', body: JSON.stringify(body) })
+export const deleteJobImport = (token, id) => apiRequest(`/job-imports/${id}`, { accessToken: token, method: 'DELETE' })
+export const saveJobImport = (token, id) => apiRequest(`/job-imports/${id}/save-to-jobs`, { accessToken: token, method: 'POST' })
+export const createJobImportPosition = (token, importId, body) => apiRequest(`/job-imports/${importId}/positions`, { accessToken: token, method: 'POST', body: JSON.stringify(body) })
+export const updateJobImportPosition = (token, positionId, body) => apiRequest(`/job-imports/positions/${positionId}`, { accessToken: token, method: 'PATCH', body: JSON.stringify(body) })
+export const deleteJobImportPosition = (token, positionId) => apiRequest(`/job-imports/positions/${positionId}`, { accessToken: token, method: 'DELETE' })
+export const saveJobImportPosition = (token, positionId) => apiRequest(`/job-imports/positions/${positionId}/save-to-jobs`, { accessToken: token, method: 'POST' })
+export const saveJobImportsBatch = (token, positionIds) => apiRequest('/job-imports/save-to-jobs/batch', { accessToken: token, method: 'POST', body: JSON.stringify({ position_ids: positionIds }) })

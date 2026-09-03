@@ -166,7 +166,7 @@ function JobDetailPage() {
             <Input id="edit-company" name="company_name" label="회사명 *" value={editForm.company_name} onChange={updateEditForm} required />
             <Input id="edit-position" name="position" label="직무명 *" value={editForm.position} onChange={updateEditForm} required />
             <Input id="edit-location" name="location" label="지역" value={editForm.location} onChange={updateEditForm} />
-            <SelectField id="edit-employment" name="employment_type" label="고용 형태" value={editForm.employment_type} onChange={updateEditForm}><option value="">선택 안 함</option><option value="정규직">정규직</option><option value="계약직">계약직</option><option value="인턴">인턴</option><option value="프리랜서">프리랜서</option></SelectField>
+            <SelectField id="edit-employment" name="employment_type" label="고용 형태" value={editForm.employment_type} onChange={updateEditForm}><option value="">선택 안 함</option><option value="정규직">정규직</option><option value="계약직">계약직</option><option value="인턴">인턴</option><option value="프리랜서">프리랜서</option><option value="파견직">파견직</option><option value="기타">기타</option></SelectField>
             <SelectField id="edit-experience" name="experience_level" label="경력 수준" value={editForm.experience_level} onChange={updateEditForm}><option value="">선택 안 함</option><option value="신입">신입</option><option value="경력">경력</option><option value="경력 무관">경력 무관</option></SelectField>
             <Input id="edit-deadline" name="deadline" label="마감일" type="date" value={editForm.deadline} onChange={updateEditForm} />
           </div>

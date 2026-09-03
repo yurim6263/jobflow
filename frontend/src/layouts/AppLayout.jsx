@@ -11,6 +11,7 @@ function defaultPageTitle(pathname) {
   if (pathname === '/') return '취업 준비 워크스페이스'
   if (pathname.startsWith('/jobs/')) return '공고 상세'
   if (pathname === '/jobs') return '채용공고 관리'
+  if (pathname === '/job-inbox') return '공고 수집함'
   if (pathname.startsWith('/applications/')) return '지원 상세'
   if (pathname === '/applications') return '지원 관리'
   if (pathname === '/todos') return 'Todo'
@@ -47,7 +48,7 @@ function AppLayout() {
           <img src="/assets/jobflow-logo.png" alt="JobFlow" />
         </NavLink>
         <nav className="nav-list" aria-label="주요 메뉴">
-          <div className="nav-group"><NavLink to="/"><SidebarIcon name="home" /><span>Home</span></NavLink><NavLink to="/jobs"><SidebarIcon name="jobs" /><span>Jobs</span></NavLink><NavLink to="/applications"><SidebarIcon name="applications" /><span>Applications</span></NavLink><NavLink to="/todos"><SidebarIcon name="todos" /><span>Todo</span></NavLink><NavLink to="/calendar"><SidebarIcon name="calendar" /><span>Calendar</span></NavLink></div>
+          <div className="nav-group"><NavLink to="/"><SidebarIcon name="home" /><span>Home</span></NavLink><NavLink to="/jobs"><SidebarIcon name="jobs" /><span>Jobs</span></NavLink><NavLink to="/job-inbox"><SidebarIcon name="inbox" /><span>Job Inbox</span></NavLink><NavLink to="/applications"><SidebarIcon name="applications" /><span>Applications</span></NavLink><NavLink to="/todos"><SidebarIcon name="todos" /><span>Todo</span></NavLink><NavLink to="/calendar"><SidebarIcon name="calendar" /><span>Calendar</span></NavLink></div>
           <div className="nav-group"><span className="nav-section-title">CAREER</span><NavLink to="/documents"><SidebarIcon name="documents" /><span>Documents</span></NavLink><NavLink to="/career"><SidebarIcon name="career" /><span>Career</span></NavLink><NavLink to="/interview"><SidebarIcon name="interview" /><span>Interview</span></NavLink></div>
           <div className="nav-group"><span className="nav-section-title">INSIGHTS</span><NavLink to="/analytics"><SidebarIcon name="analytics" /><span>Analytics</span></NavLink></div>
         </nav>

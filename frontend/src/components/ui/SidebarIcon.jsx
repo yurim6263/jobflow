@@ -16,6 +16,13 @@ const iconPaths = {
       <path d="M10 12v2h4v-2" />
     </>
   ),
+  inbox: (
+    <>
+      <path d="M4 5h16v14H4z" />
+      <path d="M4 14h5l1.5 2h3L15 14h5" />
+      <path d="M12 3v8M9 8l3 3 3-3" />
+    </>
+  ),
   applications: (
     <>
       <rect x="5" y="4" width="14" height="17" rx="2" />

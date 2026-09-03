@@ -178,7 +178,7 @@ function JobsPage() {
             <Input id="job-company" name="company_name" label="회사명 *" value={form.company_name} onChange={updateForm} required />
             <Input id="job-position" name="position" label="직무명 *" value={form.position} onChange={updateForm} required />
             <Input id="job-location" name="location" label="지역" value={form.location} onChange={updateForm} />
-            <SelectField id="job-employment" name="employment_type" label="고용 형태" value={form.employment_type} onChange={updateForm}><option value="">선택 안 함</option><option value="정규직">정규직</option><option value="계약직">계약직</option><option value="인턴">인턴</option><option value="프리랜서">프리랜서</option></SelectField>
+            <SelectField id="job-employment" name="employment_type" label="고용 형태" value={form.employment_type} onChange={updateForm}><option value="">선택 안 함</option><option value="정규직">정규직</option><option value="계약직">계약직</option><option value="인턴">인턴</option><option value="프리랜서">프리랜서</option><option value="파견직">파견직</option><option value="기타">기타</option></SelectField>
             <SelectField id="job-experience" name="experience_level" label="경력 수준" value={form.experience_level} onChange={updateForm}><option value="">선택 안 함</option><option value="신입">신입</option><option value="경력">경력</option><option value="경력 무관">경력 무관</option></SelectField>
             <Input id="job-deadline" name="deadline" label="마감일" type="date" value={form.deadline} onChange={updateForm} />
           </div>

@@ -11,13 +11,14 @@ ApplicationStatus = Literal[
     "preparing",
     "applied",
 ]
+EmploymentType = Literal["정규직", "계약직", "인턴", "프리랜서", "파견직", "기타"]
 
 
 class JobBase(BaseModel):
     company_name: str = Field(min_length=1, max_length=100)
     position: str = Field(min_length=1, max_length=100)
     location: str | None = Field(default=None, max_length=100)
-    employment_type: str | None = Field(default=None, max_length=50)
+    employment_type: EmploymentType | None = None
     experience_level: str | None = Field(default=None, max_length=50)
     description: str | None = Field(default=None, max_length=10_000)
     required_skills: list[str] = Field(default_factory=list, max_length=50)
@@ -54,7 +55,7 @@ class JobUpdate(BaseModel):
     company_name: str | None = Field(default=None, min_length=1, max_length=100)
     position: str | None = Field(default=None, min_length=1, max_length=100)
     location: str | None = Field(default=None, max_length=100)
-    employment_type: str | None = Field(default=None, max_length=50)
+    employment_type: EmploymentType | None = None
     experience_level: str | None = Field(default=None, max_length=50)
     description: str | None = Field(default=None, max_length=10_000)
     required_skills: list[str] | None = Field(default=None, max_length=50)
