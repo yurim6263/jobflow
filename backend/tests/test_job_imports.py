@@ -93,6 +93,23 @@ class JobUrlAnalyzerTests(unittest.TestCase):
         self.assertEqual(details[1]["location"], "\ub300\uc804/\uc601\uc8fc/\uad11\uc8fc/\uc138\uc885")
         self.assertIn("\uacf5\ud559\uacc4\uc5f4", details[1]["description"])
 
+    def test_two_column_career_path_table_is_split_into_roles(self):
+        lines = [
+            {"text": "\uc9c1\ubb34", "box": [110, 100, 160, 125], "score": 1.0},
+            {"text": "\uc9c1\ubb34\uc18c\uac1c", "box": [420, 100, 500, 125], "score": 1.0},
+            {"text": "\uad6d\ub0b4\uc601\uc5c5", "box": [105, 160, 175, 185], "score": 1.0},
+            {"text": "\uc2e0\uaddc \uac70\ub798\ucc98\ub97c \ubc1c\uad74\ud558\ub294 \uc9c1\ubb34", "box": [300, 155, 690, 185], "score": 1.0},
+            {"text": "\ud1b5\ud574 \ub9e4\ucd9c \uc131\uc7a5\uc744 \uc774\ub044\ub294 \uc9c1\ubb34", "box": [120, 190, 280, 215], "score": 1.0},
+            {"text": "\ud574\uc678\uc601\uc5c5", "box": [105, 230, 175, 255], "score": 1.0},
+            {"text": "\ud574\uc678 \uc2dc\uc7a5\uacfc \ub9e4\ucd9c\uc744 \ud655\ub300\ud558\ub294 \uc9c1\ubb34", "box": [300, 225, 730, 255], "score": 1.0},
+            {"text": "\uacf5\ud1b5 \uc9c0\uc6d0\uc790\uaca9", "box": [100, 330, 250, 360], "score": 1.0},
+        ]
+        details = JobImageOcrAnalyzer._career_path_positions(lines)
+        self.assertEqual([item["position"] for item in details], ["\uad6d\ub0b4\uc601\uc5c5", "\ud574\uc678\uc601\uc5c5"])
+        self.assertIn("\uc2e0\uaddc \uac70\ub798\ucc98", details[0]["description"])
+        self.assertIn("\ud1b5\ud574 \ub9e4\ucd9c \uc131\uc7a5", details[0]["description"])
+        self.assertNotIn("\ud574\uc678 \uc2dc\uc7a5", details[0]["description"])
+
     def test_multiple_postings_and_full_time_are_handled(self):
         html = '''<script type="application/ld+json">{"@graph":[
         {"@type":"JobPosting","title":"백엔드","employmentType":"FULL_TIME","hiringOrganization":{"name":"A사"}},

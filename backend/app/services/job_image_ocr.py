@@ -34,7 +34,7 @@ class JobImageOcrAnalyzer:
                 return None
             lines = self._recognize(image_path)
             text = "\n".join(line["text"] for line in lines)
-            position_details = self._table_positions(lines)
+            position_details = self._table_positions(lines) or self._career_path_positions(lines)
             return {
                 "image_type": True,
                 "image_urls": [image_url],
@@ -237,6 +237,91 @@ class JobImageOcrAnalyzer:
                 "location": location or None,
                 "description": description or None,
             })
+        return results
+
+    @classmethod
+    def _career_path_positions(cls, lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Extract roles from a simple two-column ``직무 | 직무소개`` table.
+
+        Some image-based postings describe several possible career paths instead
+        of using JobFlow's original five-column recruitment table.  OCR reads the
+        contents correctly, but without this layout fallback they look like one
+        combined posting.
+        """
+        normalized = lambda value: re.sub(r"\s+", "", value).lower()
+        role_headers = [line for line in lines if normalized(line["text"]) == "직무"]
+        header_pair = None
+        for role_header in role_headers:
+            role_y = (role_header["box"][1] + role_header["box"][3]) / 2
+            description_header = next((
+                line for line in lines
+                if "직무소개" in normalized(line["text"])
+                and line["box"][0] > role_header["box"][0]
+                and abs(((line["box"][1] + line["box"][3]) / 2) - role_y) <= 40
+            ), None)
+            if description_header:
+                header_pair = (role_header, description_header)
+                break
+        if not header_pair:
+            return []
+
+        role_header, description_header = header_pair
+        header_bottom = max(role_header["box"][3], description_header["box"][3])
+        boundary = (
+            (role_header["box"][0] + role_header["box"][2]) / 2
+            + (description_header["box"][0] + description_header["box"][2]) / 2
+        ) / 2
+        stop_markers = ("공통지원자격", "지원자격", "전형절차", "접수방법")
+        stop_lines = [
+            line for line in lines
+            if line["box"][1] > header_bottom
+            and any(marker in normalized(line["text"]) for marker in stop_markers)
+        ]
+        table_bottom = min((line["box"][1] for line in stop_lines), default=header_bottom + 1800)
+
+        excluded = {"직무", "직무소개", "모집분야"}
+        role_entries = []
+        for line in lines:
+            text = re.sub(r"\s+", " ", line["text"]).strip(" •*-·")
+            x1, y1, x2, y2 = line["box"]
+            center_x, center_y = (x1 + x2) / 2, (y1 + y2) / 2
+            compact = normalized(text)
+            if not header_bottom < center_y < table_bottom or center_x >= boundary:
+                continue
+            if not text or compact in excluded or len(text) > 30 or text.startswith(("※", "*", "-", "•")):
+                continue
+            # Long sentences can cross the left column after OCR merges them.
+            if (
+                re.search(r"[.!?。]|합니다|입니다", text)
+                or (compact.endswith("직무") and len(compact) >= 8)
+                or x2 - x1 > max(220, boundary - x1)
+            ):
+                continue
+            if compact not in {normalized(item["position"]) for item in role_entries}:
+                role_entries.append({"position": text, "line": line, "center_y": center_y})
+        role_entries.sort(key=lambda item: item["center_y"])
+        if len(role_entries) < 2:
+            return []
+
+        results = []
+        for index, role in enumerate(role_entries):
+            previous_y = role_entries[index - 1]["center_y"] if index else header_bottom
+            next_y = role_entries[index + 1]["center_y"] if index + 1 < len(role_entries) else table_bottom
+            row_top = (previous_y + role["center_y"]) / 2
+            row_bottom = (role["center_y"] + next_y) / 2
+            descriptions = []
+            for line in lines:
+                text = cls._clean_cell_text(line["text"])
+                x1, y1, x2, y2 = line["box"]
+                center_x, center_y = (x1 + x2) / 2, (y1 + y2) / 2
+                compact_text = normalized(text)
+                is_wrapped_description = compact_text.endswith("직무") and len(compact_text) >= 8
+                if row_top <= center_y < row_bottom and (center_x >= boundary or is_wrapped_description) and text:
+                    if "직무소개" not in normalized(text):
+                        descriptions.append((y1, x1, text))
+            contents = [text for _, _, text in sorted(descriptions)]
+            description = "[직무소개]\n" + "\n".join(f"- {item}" for item in contents) if contents else None
+            results.append({"position": role["position"], "location": None, "description": description})
         return results
 
     @staticmethod

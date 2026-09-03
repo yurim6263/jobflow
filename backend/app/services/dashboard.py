@@ -52,8 +52,10 @@ class DashboardService:
         for item in applications:
             stage_counts[item["current_stage"]] = stage_counts.get(item["current_stage"], 0) + 1
 
-        calendar_items = CalendarService(self.access_token, self.user_id).list_events(now, week_end)
-        upcoming_events = [item for item in calendar_items if self._date(item["start_at"]) >= now][:8]
+        # Home의 예정 일정에는 오늘의 종일 일정도 포함합니다. 공고 마감처럼
+        # 날짜만 있는 일정은 자정으로 저장되므로 현재 시각과 비교하면 누락됩니다.
+        calendar_items = CalendarService(self.access_token, self.user_id).list_events(today_start, week_end)
+        upcoming_events = [item for item in calendar_items if self._date(item["start_at"]) >= today_start]
         recent_applications = sorted(applications, key=lambda item: item["updated_at"], reverse=True)[:5]
         recent_interviews = sorted(interviews, key=lambda item: item["updated_at"], reverse=True)[:4]
 
@@ -65,7 +67,13 @@ class DashboardService:
                 "writing_documents": sum(item["status"] in ("draft", "writing") for item in documents),
             },
             "application_stage_counts": stage_counts,
-            "today_todos": today_todos[:5], "upcoming_events": upcoming_events,
+            "list_counts": {
+                "today_todos": len(today_todos), "upcoming_events": len(upcoming_events),
+                "favorite_jobs": sum(item["is_favorite"] for item in jobs),
+                "applications": len(applications), "interviews": len(interviews),
+                "documents": len(documents),
+            },
+            "today_todos": today_todos[:5], "upcoming_events": upcoming_events[:8],
             "favorite_jobs": favorite_jobs, "recent_applications": recent_applications,
             "recent_interviews": recent_interviews, "recent_documents": documents[:5],
         }
