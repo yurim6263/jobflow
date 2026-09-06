@@ -32,7 +32,7 @@ const priorityTones = { high: "danger", medium: "warning", low: "default" };
 const sourceLabels = {
   job: "공고 마감",
   application: "지원 일정",
-  todo: "Todo",
+  todo: "할 일",
   personal: "개인 일정",
   interview: "면접 일정",
 };
@@ -64,7 +64,7 @@ function HomePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionId, setActionId] = useState(null);
-  usePageHeader("취업 준비 워크스페이스");
+  usePageHeader("홈");
   const load = useCallback(async () => {
     if (!token) return;
     setLoading(true);
@@ -117,7 +117,7 @@ function HomePage() {
       "최종 결과 전 지원",
     ],
     [
-      "미완료 Todo",
+      "미완료 할 일",
       data.counts.incomplete_todos,
       "/todos",
       "완료하지 않은 할 일",
@@ -141,7 +141,7 @@ function HomePage() {
             공고 등록
           </Button>
           <Button variant="secondary" onClick={() => navigate("/todos")}>
-            Todo 등록
+            할 일 등록
           </Button>
           <Button variant="secondary" onClick={() => navigate("/calendar")}>
             일정 등록
@@ -162,7 +162,7 @@ function HomePage() {
       <div className="dashboard-grid">
         <Card
           className="dashboard-content-card"
-          title="오늘의 Todo"
+          title="오늘의 할 일"
           action={
             <Link className="text-link" to="/todos">
               전체 보기
@@ -171,7 +171,7 @@ function HomePage() {
         >
           {data.today_todos.length === 0 ? (
             <p className="dashboard-empty">
-              오늘 마감인 미완료 Todo가 없습니다.
+              오늘 마감인 미완료 할 일이 없습니다.
             </p>
           ) : (
             <div className="dashboard-list">
@@ -246,7 +246,7 @@ function HomePage() {
           title="지원 현황"
           action={
             <Link className="text-link" to="/applications">
-              지원 관리
+              지원 현황
             </Link>
           }
         >

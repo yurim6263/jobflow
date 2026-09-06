@@ -35,7 +35,7 @@ function ApplicationsPage() {
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  usePageHeader('지원 관리')
+  usePageHeader('지원 현황')
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const loadApplications = useCallback(async () => {
@@ -101,11 +101,11 @@ function ApplicationsPage() {
       <div className="list-heading"><span>{total ? `총 ${total}개의 지원 기록` : '등록된 지원 기록이 없습니다.'}</span><Button onClick={() => setIsCreateOpen(true)}>+ 지원 기록</Button></div>
       {loading ? <Card><LoadingState message="지원 기록을 불러오는 중입니다." /></Card> :
         error ? <Card><ErrorState message={error} action={<Button onClick={loadApplications}>다시 시도</Button>} /></Card> :
-          applications.length === 0 ? <Card><EmptyState title={search || stageFilter || resultFilter ? '조건에 맞는 지원 기록이 없습니다.' : '아직 지원 기록이 없습니다.'} description="Jobs에서 지원 준비로 변경하거나 직접 지원 기록을 등록해보세요." action={<Button onClick={() => setIsCreateOpen(true)}>지원 기록 등록</Button>} /></Card> :
+          applications.length === 0 ? <Card><EmptyState title={search || stageFilter || resultFilter ? '조건에 맞는 지원 기록이 없습니다.' : '아직 지원 기록이 없습니다.'} description="관심 공고에서 지원 준비로 변경하거나 직접 지원 기록을 등록해보세요." action={<Button onClick={() => setIsCreateOpen(true)}>지원 기록 등록</Button>} /></Card> :
             <div className="applications-list">{applications.map((application) => {
               const stageInfo = applicationStageMeta[application.current_stage]
               const resultInfo = applicationResultMeta[application.result]
-              return <Link className="application-card-link" to={`/applications/${application.id}`} key={application.id}><article className="card application-card"><div><p className="job-card__company">{application.company_name}</p><h2>{application.position}</h2><div className="job-card__badges"><Badge tone={stageInfo.tone}>{stageInfo.label}</Badge>{application.result !== 'pending' && <Badge tone={resultInfo.tone}>{resultInfo.label}</Badge>}{application.job_id && <Badge>Jobs 연결</Badge>}</div></div><div className="application-card__date"><span>{application.applied_at ? '지원일' : '준비 시작'}</span><strong>{(application.applied_at || application.started_at).slice(0, 10)}</strong></div></article></Link>
+              return <Link className="application-card-link" to={`/applications/${application.id}`} key={application.id}><article className="card application-card"><div><p className="job-card__company">{application.company_name}</p><h2>{application.position}</h2><div className="job-card__badges"><Badge tone={stageInfo.tone}>{stageInfo.label}</Badge>{application.result !== 'pending' && <Badge tone={resultInfo.tone}>{resultInfo.label}</Badge>}{application.job_id && <Badge>관심 공고 연결</Badge>}</div></div><div className="application-card__date"><span>{application.applied_at ? '지원일' : '준비 시작'}</span><strong>{(application.applied_at || application.started_at).slice(0, 10)}</strong></div></article></Link>
             })}</div>}
       {!loading && !error && totalPages > 1 && <nav className="pagination"><Button variant="secondary" disabled={page === 1} onClick={() => setPage((value) => value - 1)}>이전</Button><span>{page} / {totalPages}</span><Button variant="secondary" disabled={page === totalPages} onClick={() => setPage((value) => value + 1)}>다음</Button></nav>}
 

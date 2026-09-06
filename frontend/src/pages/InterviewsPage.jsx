@@ -20,7 +20,7 @@ function InterviewsPage() {
   const [items, setItems] = useState([]); const [total, setTotal] = useState(0); const [loading, setLoading] = useState(true); const [error, setError] = useState('')
   const [searchInput, setSearchInput] = useState(''); const [search, setSearch] = useState(''); const [stage, setStage] = useState(''); const [status, setStatus] = useState(''); const [result, setResult] = useState('')
   const [applications, setApplications] = useState([]); const [open, setOpen] = useState(false); const [form, setForm] = useState(emptyForm); const [formError, setFormError] = useState(''); const [saving, setSaving] = useState(false)
-  usePageHeader('Interview')
+  usePageHeader('면접 준비')
 
   const load = useCallback(async () => {
     if (!token) return

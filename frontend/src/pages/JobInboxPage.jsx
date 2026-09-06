@@ -1,4 +1,4 @@
-// 그룹 공고의 여러 계열사·직무를 검토하고 선택한 직무만 Jobs로 옮기는 공고 수집함입니다.
+// 그룹 공고의 여러 계열사·직무를 검토하고 선택한 직무만 관심 공고로 옮기는 공고 수집함입니다.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -27,7 +27,7 @@ import {
 
 const statusLabels = {
   new: "검토 전",
-  saved: "Jobs 저장 완료",
+  saved: "관심 공고 저장 완료",
 };
 const statusTones = { new: "info", saved: "success" };
 const employmentTypes = [
@@ -179,7 +179,7 @@ function JobInboxPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
-  usePageHeader("공고 수집함");
+  usePageHeader("공고 수집");
   const load = useCallback(async () => {
     if (!token) return;
     setLoading(true);
@@ -333,7 +333,7 @@ function JobInboxPage() {
     try {
       const response = await saveJobImportsBatch(token, ids);
       setMessage(
-        `${response.saved.length}개 직무를 Jobs에 담았습니다.${response.failed.length ? ` ${response.failed.length}개는 저장하지 못했습니다.` : ""}`,
+        `${response.saved.length}개 직무를 관심 공고에 담았습니다.${response.failed.length ? ` ${response.failed.length}개는 저장하지 못했습니다.` : ""}`,
       );
       setSelected([]);
       await load();
@@ -452,7 +452,7 @@ function JobInboxPage() {
             disabled={!selectedToSave.length || saving}
             onClick={() => saveIds(selectedToSave)}
           >
-            선택한 직무 Jobs에 담기
+            선택한 직무 관심 공고에 담기
           </Button>
         </div>
       </div>
@@ -551,14 +551,14 @@ function JobInboxPage() {
                           className="button button--primary"
                           to={`/jobs/${position.job_id}`}
                         >
-                          Jobs에서 보기
+                          관심 공고에서 보기
                         </Link>
                       ) : (
                         <Button
                           onClick={() => saveIds([position.id])}
                           disabled={saving}
                         >
-                          Jobs에 담기
+                          관심 공고에 담기
                         </Button>
                       )}
                       <Button
@@ -730,7 +730,7 @@ function JobInboxPage() {
                 : deleteTarget.type === "selected"
                   ? `선택한 ${deleteTarget.ids.length}개 직무를 수집함에서 삭제할까요?`
                   : `${deleteTarget.item.company_name} · ${deleteTarget.item.position} 직무를 삭제할까요?`}{" "}
-              Jobs에 이미 저장된 공고는 삭제되지 않습니다.
+              관심 공고에 이미 저장된 공고는 삭제되지 않습니다.
             </p>
             <div className="modal-actions">
               <Button variant="secondary" onClick={() => setDeleteTarget(null)}>

@@ -136,7 +136,7 @@ function JobDetailPage() {
 
   return (
     <section>
-      <Link className="back-link" to="/jobs">← 채용공고 목록</Link>
+      <Link className="back-link" to="/jobs">← 관심 공고 목록</Link>
       <div className="detail-heading">
         <div><p className="detail-company">{job.company_name}</p><h1>{job.position}</h1><div className="detail-badges"><Badge tone={status.tone}>{status.label}</Badge>{job.employment_type && <Badge>{job.employment_type}</Badge>}{job.experience_level && <Badge>{job.experience_level}</Badge>}</div></div>
         <div className="detail-actions"><Button variant="secondary" disabled={savingQuick} onClick={() => patchQuick({ is_favorite: !job.is_favorite })}>{job.is_favorite ? '★ 즐겨찾기 해제' : '☆ 즐겨찾기 추가'}</Button><Button variant="secondary" onClick={openEdit}>수정</Button><Button variant="danger" onClick={() => setIsDeleteOpen(true)}>삭제</Button></div>
@@ -145,7 +145,7 @@ function JobDetailPage() {
       {actionError && <p className="form-error" role="alert">{actionError}</p>}
 
       <div className="detail-grid">
-        <Card title="지원 관리">
+        <Card title="지원 현황">
           <SelectField id="detail-status" label="지원 상태" value={job.application_status} disabled={savingQuick} onChange={(event) => patchQuick({ application_status: event.target.value })}>{statusOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</SelectField>
           <dl className="detail-list"><div><dt>지역</dt><dd>{job.location || '미정'}</dd></div><div><dt>마감일</dt><dd>{job.deadline || '미정'}</dd></div><div><dt>등록일</dt><dd>{formatDateTime(job.created_at)}</dd></div><div><dt>수정일</dt><dd>{formatDateTime(job.updated_at)}</dd></div></dl>
         </Card>
@@ -160,7 +160,7 @@ function JobDetailPage() {
         </div>
       </div>
 
-      <Modal isOpen={isEditOpen} title="채용공고 수정" className="modal--wide" onClose={() => !savingEdit && setIsEditOpen(false)}>
+      <Modal isOpen={isEditOpen} title="관심 공고 수정" className="modal--wide" onClose={() => !savingEdit && setIsEditOpen(false)}>
         {editForm && <form className="job-form" onSubmit={handleEdit}>
           <div className="form-grid form-grid--two">
             <Input id="edit-company" name="company_name" label="회사명 *" value={editForm.company_name} onChange={updateEditForm} required />
@@ -180,7 +180,7 @@ function JobDetailPage() {
         </form>}
       </Modal>
 
-      <Modal isOpen={isDeleteOpen} title="채용공고 삭제" onClose={() => !deleting && setIsDeleteOpen(false)}>
+      <Modal isOpen={isDeleteOpen} title="관심 공고 삭제" onClose={() => !deleting && setIsDeleteOpen(false)}>
         <div className="delete-confirm"><p><strong>{job.company_name} · {job.position}</strong> 공고를 삭제하시겠습니까?</p><p>삭제한 공고는 복구할 수 없습니다.</p>{deleteError && <p className="form-error" role="alert">{deleteError}</p>}<div className="modal-actions"><Button variant="secondary" disabled={deleting} onClick={() => setIsDeleteOpen(false)}>취소</Button><Button variant="danger" disabled={deleting} onClick={handleDelete}>{deleting ? '삭제 중...' : '삭제'}</Button></div></div>
       </Modal>
     </section>

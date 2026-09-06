@@ -43,7 +43,7 @@ function App() {
         <Route path="/career" element={<ProtectedRoute><CareerPage /></ProtectedRoute>} />
         <Route path="/interview" element={<ProtectedRoute><InterviewsPage /></ProtectedRoute>} />
         <Route path="/interview/:interviewId" element={<ProtectedRoute><InterviewDetailPage /></ProtectedRoute>} />
-        <Route path="/analytics" element={<ProtectedRoute><ComingSoonPage title="Analytics" description="지원 현황과 공고 적합도 분석 화면을 준비하고 있습니다." /></ProtectedRoute>} />
+        <Route path="/analytics" element={<ProtectedRoute><ComingSoonPage title="지원 분석" description="지원 현황과 공고 적합도 분석 화면을 준비하고 있습니다." /></ProtectedRoute>} />
         <Route path="/mypage" element={<ProtectedRoute><MyPage /></ProtectedRoute>} />
         <Route path="/ui-guide" element={<ProtectedRoute><UiGuidePage /></ProtectedRoute>} />
         <Route path="/404" element={<NotFoundPage />} />

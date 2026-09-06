@@ -163,6 +163,16 @@ export const saveCareerProfile = (token, body) => apiRequest('/career/profile', 
 export const createCareerEntry = (token, section, body) => apiRequest(`/career/${section}`, { accessToken: token, method: 'POST', body: JSON.stringify(body) })
 export const updateCareerEntry = (token, section, id, body) => apiRequest(`/career/${section}/${id}`, { accessToken: token, method: 'PUT', body: JSON.stringify(body) })
 export const deleteCareerEntry = (token, section, id) => apiRequest(`/career/${section}/${id}`, { accessToken: token, method: 'DELETE' })
+export const addCareerAttachment = (token, section, id, body) => apiRequest(`/career/${section}/${id}/attachments`, { accessToken: token, method: 'POST', body: JSON.stringify(body) })
+export const deleteCareerAttachment = (token, section, id, attachmentId) => apiRequest(`/career/${section}/${id}/attachments/${attachmentId}`, { accessToken: token, method: 'DELETE' })
+export async function exportCareerDocument(token, format, body) {
+  const response = await fetch(`${API_URL}/career/exports/${format}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  if (!response.ok) { let message = '문서를 생성하지 못했습니다.'; try { const result = await response.json(); message = result.detail || result.message || message } catch {} throw new Error(message) }
+  const disposition = response.headers.get('Content-Disposition') || ''
+  const encoded = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
+  return { blob: await response.blob(), fileName: encoded ? decodeURIComponent(encoded) : 'JobFlow.pdf' }
+}
+export const exportCareerPdf = (token, body) => exportCareerDocument(token, 'pdf', body)
 
 export function getInterviews(accessToken, params = {}) {
   const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value !== '' && value != null)).toString()

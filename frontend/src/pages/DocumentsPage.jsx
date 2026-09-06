@@ -21,7 +21,7 @@ function DocumentsPage() {
   const [searchInput, setSearchInput] = useState(''); const [search, setSearch] = useState(''); const [type, setType] = useState(''); const [status, setStatus] = useState('')
   const [open, setOpen] = useState(false); const [form, setForm] = useState(emptyForm); const [formError, setFormError] = useState(''); const [saving, setSaving] = useState(false)
   const [jobs, setJobs] = useState([]); const [applications, setApplications] = useState([])
-  usePageHeader('Documents')
+  usePageHeader('지원 문서')
   const load = useCallback(async () => { if (!token) return; setLoading(true); setError(''); try { const result = await getDocuments(token, { search, document_type: type, status, limit: 100, offset: 0 }); setDocuments(result.items); setTotal(result.total) } catch (e) { setError(e.message) } finally { setLoading(false) } }, [token, search, type, status])
   useEffect(() => { load() }, [load])
   useEffect(() => { if (!token) return; Promise.all([getJobs(token, { limit: 100 }), getApplications(token, { limit: 100 })]).then(([j, a]) => { setJobs(j.items); setApplications(a.items) }).catch(() => {}) }, [token])

@@ -42,6 +42,12 @@ class TodosApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["total"], 1)
 
+    def test_group_view_can_request_up_to_500_todos(self) -> None:
+        self.service.list.return_value = ([sample_todo()], 1)
+        response = self.client.get("/todos?limit=500")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.service.list.call_args.kwargs["limit"], 500)
+
     def test_invalid_priority_is_rejected(self) -> None:
         response = self.client.post("/todos", json={"title": "테스트", "priority": "urgent"})
         self.assertEqual(response.status_code, 422)

@@ -32,7 +32,7 @@ def list_todos(
     application_id: UUID | None = None,
     sort: Literal["created_at", "updated_at", "due_at", "priority", "title"] = "due_at",
     order: Literal["asc", "desc"] = "asc",
-    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    limit: Annotated[int, Query(ge=1, le=500)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> TodoListResponse:
     items, total = service.list(search=search.strip() if search else None, completed=completed,

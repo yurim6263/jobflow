@@ -8,19 +8,19 @@ import { useAuth } from '../contexts/AuthContext.jsx'
 import { PageHeaderProvider } from '../contexts/PageHeaderContext.jsx'
 
 function defaultPageTitle(pathname) {
-  if (pathname === '/') return '취업 준비 워크스페이스'
+  if (pathname === '/') return '홈'
   if (pathname.startsWith('/jobs/')) return '공고 상세'
-  if (pathname === '/jobs') return '채용공고 관리'
-  if (pathname === '/job-inbox') return '공고 수집함'
+  if (pathname === '/jobs') return '관심 공고'
+  if (pathname === '/job-inbox') return '공고 수집'
   if (pathname.startsWith('/applications/')) return '지원 상세'
-  if (pathname === '/applications') return '지원 관리'
-  if (pathname === '/todos') return 'Todo'
-  if (pathname === '/calendar') return 'Calendar'
+  if (pathname === '/applications') return '지원 현황'
+  if (pathname === '/todos') return '할 일'
+  if (pathname === '/calendar') return '캘린더'
   if (pathname.startsWith('/documents/')) return '문서 상세'
-  if (pathname === '/documents') return 'Documents'
-  if (pathname === '/career') return 'Career'
-  if (pathname === '/interview') return 'Interview'
-  if (pathname === '/analytics') return 'Analytics'
+  if (pathname === '/documents') return '지원 문서'
+  if (pathname === '/career') return '경력 관리'
+  if (pathname === '/interview') return '면접 준비'
+  if (pathname === '/analytics') return '지원 분석'
   if (pathname === '/mypage') return '마이페이지'
   if (pathname === '/ui-guide') return '공통 UI'
   if (pathname === '/login') return '로그인'
@@ -48,9 +48,30 @@ function AppLayout() {
           <img src="/assets/jobflow-logo.png" alt="JobFlow" />
         </NavLink>
         <nav className="nav-list" aria-label="주요 메뉴">
-          <div className="nav-group"><NavLink to="/"><SidebarIcon name="home" /><span>Home</span></NavLink><NavLink to="/jobs"><SidebarIcon name="jobs" /><span>Jobs</span></NavLink><NavLink to="/job-inbox"><SidebarIcon name="inbox" /><span>Job Inbox</span></NavLink><NavLink to="/applications"><SidebarIcon name="applications" /><span>Applications</span></NavLink><NavLink to="/todos"><SidebarIcon name="todos" /><span>Todo</span></NavLink><NavLink to="/calendar"><SidebarIcon name="calendar" /><span>Calendar</span></NavLink></div>
-          <div className="nav-group"><span className="nav-section-title">CAREER</span><NavLink to="/documents"><SidebarIcon name="documents" /><span>Documents</span></NavLink><NavLink to="/career"><SidebarIcon name="career" /><span>Career</span></NavLink><NavLink to="/interview"><SidebarIcon name="interview" /><span>Interview</span></NavLink></div>
-          <div className="nav-group"><span className="nav-section-title">INSIGHTS</span><NavLink to="/analytics"><SidebarIcon name="analytics" /><span>Analytics</span></NavLink></div>
+          <div className="nav-group">
+            <NavLink to="/"><SidebarIcon name="home" /><span>홈</span></NavLink>
+          </div>
+          <div className="nav-group">
+            <span className="nav-section-title">채용 관리</span>
+            <NavLink to="/job-inbox"><SidebarIcon name="inbox" /><span>공고 수집</span></NavLink>
+            <NavLink to="/jobs"><SidebarIcon name="jobs" /><span>관심 공고</span></NavLink>
+            <NavLink to="/applications"><SidebarIcon name="applications" /><span>지원 현황</span></NavLink>
+          </div>
+          <div className="nav-group">
+            <span className="nav-section-title">일정 관리</span>
+            <NavLink to="/todos"><SidebarIcon name="todos" /><span>할 일</span></NavLink>
+            <NavLink to="/calendar"><SidebarIcon name="calendar" /><span>캘린더</span></NavLink>
+          </div>
+          <div className="nav-group">
+            <span className="nav-section-title">취업 준비</span>
+            <NavLink to="/career"><SidebarIcon name="career" /><span>경력 관리</span></NavLink>
+            <NavLink to="/documents"><SidebarIcon name="documents" /><span>지원 문서</span></NavLink>
+            <NavLink to="/interview"><SidebarIcon name="interview" /><span>면접 준비</span></NavLink>
+          </div>
+          <div className="nav-group">
+            <span className="nav-section-title">인사이트</span>
+            <NavLink to="/analytics"><SidebarIcon name="analytics" /><span>지원 분석</span></NavLink>
+          </div>
         </nav>
       </aside>
       <div className="page-area">

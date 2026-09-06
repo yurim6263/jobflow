@@ -24,7 +24,7 @@ function InterviewDetailPage() {
   const { interviewId } = useParams(); const navigate = useNavigate(); const { session } = useAuth(); const token = session?.access_token
   const [item, setItem] = useState(null); const [form, setForm] = useState(null); const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [message, setMessage] = useState(''); const [saving, setSaving] = useState(false)
   const [questionOpen, setQuestionOpen] = useState(false); const [questionForm, setQuestionForm] = useState({ question: '', answer: '', notes: '' }); const [editingQuestion, setEditingQuestion] = useState(null); const [deleteTarget, setDeleteTarget] = useState(null); const [deleteInterviewOpen, setDeleteInterviewOpen] = useState(false)
-  usePageHeader('Interview 상세')
+  usePageHeader('면접 상세')
   const load = useCallback(async () => { if (!token) return; setLoading(true); setError(''); try { const response = await getInterview(token, interviewId); setItem(response); setForm(formFrom(response)) } catch (e) { setError(e.message) } finally { setLoading(false) } }, [token, interviewId])
   useEffect(() => { load() }, [load])
   function change(event) { const { name, value } = event.target; setForm((current) => ({ ...current, [name]: value })) }

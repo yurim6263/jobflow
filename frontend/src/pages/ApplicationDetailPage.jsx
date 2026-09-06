@@ -7,6 +7,7 @@ import Button from '../components/ui/Button.jsx'
 import Card from '../components/ui/Card.jsx'
 import Input from '../components/ui/Input.jsx'
 import Modal from '../components/ui/Modal.jsx'
+import PreparationTodoBox from '../components/todos/PreparationTodoBox.jsx'
 import { ErrorState, LoadingState } from '../components/ui/PageState.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { applicationResultMeta, applicationResults, applicationStageMeta, applicationStages } from '../data/applicationOptions.js'
@@ -106,9 +107,9 @@ function ApplicationDetailPage() {
 
   return (
     <section>
-      <Link className="back-link" to="/applications">← 지원 관리 목록</Link>
+      <Link className="back-link" to="/applications">← 지원 현황 목록</Link>
       <div className="detail-heading">
-        <div><p className="detail-company">{application.company_name}</p><h1>{application.position}</h1><div className="detail-badges"><Badge tone={stageInfo.tone}>{stageInfo.label}</Badge>{application.result !== 'pending' && <Badge tone={resultInfo.tone}>{resultInfo.label}</Badge>}{application.job_id && <Badge>Jobs 연결</Badge>}</div></div>
+        <div><p className="detail-company">{application.company_name}</p><h1>{application.position}</h1><div className="detail-badges"><Badge tone={stageInfo.tone}>{stageInfo.label}</Badge>{application.result !== 'pending' && <Badge tone={resultInfo.tone}>{resultInfo.label}</Badge>}{application.job_id && <Badge>관심 공고 연결</Badge>}</div></div>
         <div className="detail-actions">{application.job_id && <Link className="button button--secondary" to={`/jobs/${application.job_id}`}>연결 공고</Link>}<Button variant="danger" onClick={() => setDeleteOpen(true)}>삭제</Button></div>
       </div>
 
@@ -128,6 +129,10 @@ function ApplicationDetailPage() {
             <div className="modal-actions"><Button type="submit" disabled={saving}>{saving ? '저장 중...' : '변경사항 저장'}</Button></div>
           </form>
         </Card>
+      </div>
+
+      <div className="application-preparation-section">
+        <PreparationTodoBox accessToken={accessToken} application={application} />
       </div>
 
       <Modal isOpen={deleteOpen} title="지원 기록 삭제" onClose={() => !deleting && setDeleteOpen(false)}>

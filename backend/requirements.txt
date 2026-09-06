@@ -10,3 +10,4 @@ beautifulsoup4>=4.12,<5.0
 paddlepaddle==3.2.0
 paddleocr>=3.7,<3.8
 playwright>=1.62,<2.0
+python-docx>=1.1,<2.0

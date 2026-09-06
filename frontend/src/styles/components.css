@@ -21,9 +21,10 @@ button, input, select, textarea { font: inherit; }
 .badge--success { color: #047857; background: #ecfdf5; }
 .badge--warning { color: #b45309; background: #fffbeb; }
 .badge--danger { color: #b91c1c; background: #fef2f2; }
-.modal-backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; background: rgba(15, 23, 42, 0.42); }
+.modal-backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; overscroll-behavior: contain; padding: 20px; background: rgba(15, 23, 42, 0.42); }
 .modal { width: min(520px, 100%); padding: 24px; background: white; border-radius: 16px; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.18); }
-.modal--wide { width: min(760px, 100%); max-height: calc(100vh - 40px); overflow-y: auto; }
+.modal--wide { width: min(760px, 100%); max-height: calc(100vh - 40px); display: flex; flex-direction: column; overflow: hidden; }
+.modal--wide .modal__body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; scrollbar-gutter: stable; }
 .modal__header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
 .modal__header h2 { margin: 0; font-size: 18px; }
 .modal__close { padding: 4px 8px; color: var(--color-text-secondary); background: transparent; border: 0; cursor: pointer; font-size: 24px; }

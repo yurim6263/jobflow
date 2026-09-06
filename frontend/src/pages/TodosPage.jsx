@@ -1,33 +1,35 @@
-// Todo 목록을 필터링하고 등록, 수정, 완료, 삭제를 관리합니다.
-
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Badge from '../components/ui/Badge.jsx'
 import Button from '../components/ui/Button.jsx'
 import Card from '../components/ui/Card.jsx'
-import Input from '../components/ui/Input.jsx'
 import Modal from '../components/ui/Modal.jsx'
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/PageState.jsx'
+import { TodoFormModal, TodoGroupCard, dueLabel, emptyTodoForm, priorityMeta, toLocalDateTime } from '../components/todos/TodoWidgets.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { usePageHeader } from '../contexts/PageHeaderContext.jsx'
+import { applicationStageMeta } from '../data/applicationOptions.js'
 import { createTodo, deleteTodo, getApplications, getJobs, getTodos, updateTodo } from '../services/api.js'
 
-const priorityMeta = {
-  low: { label: '낮음', tone: 'info' }, medium: { label: '보통', tone: 'warning' }, high: { label: '높음', tone: 'danger' },
-}
-const emptyForm = { title: '', description: '', priority: 'medium', due_at: '', job_id: '', application_id: '' }
+const VIEW_STORAGE_KEY = 'jobflow-todos-display-mode'
 
-function toLocalDateTime(value) {
-  if (!value) return ''
-  const date = new Date(value)
-  const offset = date.getTimezoneOffset() * 60000
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16)
+function sortGroupTodos(items) {
+  return [...items].sort((a, b) => {
+    if (a.is_completed !== b.is_completed) return a.is_completed ? 1 : -1
+    if (!a.due_at && !b.due_at) return a.created_at.localeCompare(b.created_at)
+    if (!a.due_at) return 1
+    if (!b.due_at) return -1
+    return new Date(a.due_at) - new Date(b.due_at)
+  })
 }
 
 function TodosPage() {
   const { session } = useAuth()
   const accessToken = session?.access_token
+  const [displayMode, setDisplayMode] = useState(() => localStorage.getItem(VIEW_STORAGE_KEY) || 'list')
   const [todos, setTodos] = useState([])
   const [total, setTotal] = useState(0)
+  const [jobs, setJobs] = useState([])
+  const [applications, setApplications] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [searchInput, setSearchInput] = useState('')
@@ -36,17 +38,16 @@ function TodosPage() {
   const [priority, setPriority] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
-  const [form, setForm] = useState(emptyForm)
+  const [form, setForm] = useState(emptyTodoForm)
+  const [fixedApplication, setFixedApplication] = useState(null)
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [jobs, setJobs] = useState([])
-  const [applications, setApplications] = useState([])
-  const [deletingTodo, setDeletingTodo] = useState(null)
+  const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
   const [actionId, setActionId] = useState(null)
   const [actionError, setActionError] = useState('')
 
-  usePageHeader('Todo')
+  usePageHeader('할 일')
 
   const queryFilters = useMemo(() => {
     if (view === 'completed') return { completed: true }
@@ -54,134 +55,120 @@ function TodosPage() {
     return view === 'active' ? { completed: false } : {}
   }, [view])
 
-  const loadTodos = useCallback(async () => {
+  const loadData = useCallback(async () => {
     if (!accessToken) return
     setLoading(true)
     setError('')
     try {
-      const response = await getTodos(accessToken, {
-        search, priority, ...queryFilters, sort: 'due_at', order: 'asc', limit: 100, offset: 0,
-      })
-      setTodos(response.items)
-      setTotal(response.total)
-    } catch (requestError) {
-      setError(requestError.message)
-    } finally {
-      setLoading(false)
-    }
-  }, [accessToken, search, priority, queryFilters])
+      if (displayMode === 'grouped') {
+        const [todoResponse, jobResponse, applicationResponse] = await Promise.all([
+          getTodos(accessToken, { sort: 'due_at', order: 'asc', limit: 500, offset: 0 }),
+          getJobs(accessToken, { limit: 100, offset: 0 }), getApplications(accessToken, { limit: 100, offset: 0 }),
+        ])
+        setTodos(todoResponse.items); setTotal(todoResponse.total)
+        setJobs(jobResponse.items); setApplications(applicationResponse.items)
+      } else {
+        const response = await getTodos(accessToken, { search, priority, ...queryFilters, sort: 'due_at', order: 'asc', limit: 100, offset: 0 })
+        setTodos(response.items); setTotal(response.total)
+        if (!jobs.length || !applications.length) {
+          const [jobResponse, applicationResponse] = await Promise.all([getJobs(accessToken, { limit: 100, offset: 0 }), getApplications(accessToken, { limit: 100, offset: 0 })])
+          setJobs(jobResponse.items); setApplications(applicationResponse.items)
+        }
+      }
+    } catch (requestError) { setError(requestError.message) }
+    finally { setLoading(false) }
+  }, [accessToken, displayMode, search, priority, queryFilters, jobs.length, applications.length])
 
-  useEffect(() => { loadTodos() }, [loadTodos])
-  useEffect(() => {
-    if (!accessToken) return
-    Promise.all([
-      getJobs(accessToken, { limit: 100, offset: 0 }),
-      getApplications(accessToken, { limit: 100, offset: 0 }),
-    ]).then(([jobsResponse, applicationsResponse]) => {
-      setJobs(jobsResponse.items)
-      setApplications(applicationsResponse.items)
-    }).catch(() => {})
-  }, [accessToken])
+  useEffect(() => { loadData() }, [loadData])
+
+  function changeDisplayMode(mode) {
+    setDisplayMode(mode)
+    localStorage.setItem(VIEW_STORAGE_KEY, mode)
+  }
 
   const jobMap = useMemo(() => Object.fromEntries(jobs.map((job) => [job.id, `${job.company_name} · ${job.position}`])), [jobs])
   const applicationMap = useMemo(() => Object.fromEntries(applications.map((item) => [item.id, `${item.company_name} · ${item.position}`])), [applications])
+  const groups = useMemo(() => {
+    const grouped = applications.map((application) => ({
+      key: `application:${application.id}`, title: `${application.company_name} · ${application.position}`,
+      subtitle: applicationStageMeta[application.current_stage]?.label, application, job: null,
+      todos: sortGroupTodos(todos.filter((todo) => todo.application_id === application.id || (!todo.application_id && application.job_id && todo.job_id === application.job_id))),
+    }))
+    const applicationJobIds = new Set(applications.map((item) => item.job_id).filter(Boolean))
+    jobs.forEach((job) => {
+      const linkedTodos = todos.filter((todo) => !todo.application_id && todo.job_id === job.id)
+      if (linkedTodos.length && !applicationJobIds.has(job.id)) grouped.push({ key: `job:${job.id}`, title: `${job.company_name} · ${job.position}`, subtitle: '공고 검토 할 일', application: null, job, todos: sortGroupTodos(linkedTodos) })
+    })
+    const commonTodos = todos.filter((todo) => !todo.application_id && !todo.job_id)
+    if (commonTodos.length) grouped.push({ key: 'common', title: '공통 할 일', subtitle: '특정 회사·직무에 연결되지 않은 할 일', application: null, job: null, todos: sortGroupTodos(commonTodos) })
+    return grouped.sort((a, b) => {
+      const aIncomplete = a.todos.some((todo) => !todo.is_completed)
+      const bIncomplete = b.todos.some((todo) => !todo.is_completed)
+      if (aIncomplete !== bIncomplete) return aIncomplete ? -1 : 1
+      return a.title.localeCompare(b.title, 'ko')
+    })
+  }, [applications, jobs, todos])
 
-  function openCreate() {
-    setEditingId(null)
-    setForm(emptyForm)
-    setFormError('')
-    setModalOpen(true)
+  function openCreate(context = {}) {
+    const application = context.application ?? null
+    setEditingId(null); setFixedApplication(application)
+    setForm({ ...emptyTodoForm, job_id: application?.job_id ?? context.job?.id ?? '', application_id: application?.id ?? '' })
+    setFormError(''); setModalOpen(true)
   }
 
   function openEdit(todo) {
     setEditingId(todo.id)
-    setForm({ title: todo.title, description: todo.description ?? '', priority: todo.priority,
-      due_at: toLocalDateTime(todo.due_at), job_id: todo.job_id ?? '', application_id: todo.application_id ?? '' })
-    setFormError('')
-    setModalOpen(true)
+    setFixedApplication(displayMode === 'grouped' && todo.application_id ? applications.find((item) => item.id === todo.application_id) ?? null : null)
+    setForm({ title: todo.title, description: todo.description ?? '', priority: todo.priority, due_at: toLocalDateTime(todo.due_at), job_id: todo.job_id ?? '', application_id: todo.application_id ?? '' })
+    setFormError(''); setModalOpen(true)
   }
 
-  function updateForm(event) {
-    const { name, value } = event.target
-    setForm((current) => {
-      if (name === 'application_id') {
-        const selected = applications.find((item) => item.id === value)
-        return { ...current, application_id: value, job_id: selected?.job_id ?? current.job_id }
-      }
-      if (name === 'job_id' && value !== current.job_id) return { ...current, job_id: value, application_id: '' }
-      return { ...current, [name]: value }
-    })
-  }
-
-  async function handleSave(event) {
+  async function save(event) {
     event.preventDefault()
-    setFormError('')
-    if (!form.title.trim()) { setFormError('Todo 제목을 입력해주세요.'); return }
-    const payload = {
-      title: form.title.trim(), description: form.description.trim() || null, priority: form.priority,
-      due_at: form.due_at ? new Date(form.due_at).toISOString() : null,
-      job_id: form.job_id || null, application_id: form.application_id || null,
-    }
-    setSaving(true)
+    if (!form.title.trim()) { setFormError('할 일 제목을 입력해주세요.'); return }
+    const payload = { title: form.title.trim(), description: form.description.trim() || null, priority: form.priority, due_at: form.due_at ? new Date(form.due_at).toISOString() : null, job_id: form.job_id || null, application_id: form.application_id || null }
+    setSaving(true); setFormError('')
     try {
       if (editingId) await updateTodo(accessToken, editingId, payload)
       else await createTodo(accessToken, payload)
-      setModalOpen(false)
-      await loadTodos()
-    } catch (requestError) {
-      setFormError(requestError.message)
-    } finally {
-      setSaving(false)
-    }
+      setModalOpen(false); await loadData()
+    } catch (requestError) { setFormError(requestError.message) }
+    finally { setSaving(false) }
   }
 
-  async function toggleCompleted(todo) {
-    setActionId(todo.id)
-    setActionError('')
-    try {
-      await updateTodo(accessToken, todo.id, { is_completed: !todo.is_completed })
-      await loadTodos()
-    } catch (requestError) {
-      setActionError(requestError.message)
-    } finally {
-      setActionId(null)
-    }
+  async function toggle(todo) {
+    setActionId(todo.id); setActionError('')
+    try { await updateTodo(accessToken, todo.id, { is_completed: !todo.is_completed }); await loadData() }
+    catch (requestError) { setActionError(requestError.message) }
+    finally { setActionId(null) }
   }
 
-  async function handleDelete() {
+  async function remove() {
     setDeleting(true)
-    try {
-      await deleteTodo(accessToken, deletingTodo.id)
-      setDeletingTodo(null)
-      await loadTodos()
-    } catch (requestError) {
-      setActionError(requestError.message)
-      setDeletingTodo(null)
-    } finally {
-      setDeleting(false)
-    }
-  }
-
-  function dueLabel(todo) {
-    if (!todo.due_at) return '마감일 없음'
-    const due = new Date(todo.due_at)
-    const overdue = !todo.is_completed && due < new Date()
-    return <span className={overdue ? 'todo-due todo-due--overdue' : 'todo-due'}>{overdue ? '기한 지남 · ' : ''}{new Intl.DateTimeFormat('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(due)}</span>
+    try { await deleteTodo(accessToken, deleteTarget.id); setDeleteTarget(null); await loadData() }
+    catch (requestError) { setActionError(requestError.message); setDeleteTarget(null) }
+    finally { setDeleting(false) }
   }
 
   return (
     <section>
-      <Card className="jobs-toolbar">
-        <form className="jobs-search" onSubmit={(event) => { event.preventDefault(); setSearch(searchInput.trim()) }}><input className="input" type="search" placeholder="Todo 제목 검색" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} /><Button variant="secondary" type="submit">검색</Button></form>
+      <div className="todo-display-heading">
+        <div><h1>할 일</h1><p>목록으로 일정을 관리하거나 회사·직무별 준비도를 확인하세요.</p></div>
+        <div className="segmented-control" aria-label="할 일 보기 방식"><button type="button" className={displayMode === 'list' ? 'active' : ''} onClick={() => changeDisplayMode('list')}>목록 보기</button><button type="button" className={displayMode === 'grouped' ? 'active' : ''} onClick={() => changeDisplayMode('grouped')}>회사·직무별 보기</button></div>
+      </div>
+      {displayMode === 'list' && <Card className="jobs-toolbar">
+        <form className="jobs-search" onSubmit={(event) => { event.preventDefault(); setSearch(searchInput.trim()) }}><input className="input" type="search" placeholder="할 일 제목 검색" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} /><Button variant="secondary" type="submit">검색</Button></form>
         <div className="todo-filter-row"><div className="segmented-control">{[['all','전체'],['active','미완료'],['today','오늘'],['upcoming','예정'],['overdue','기한 지남'],['completed','완료']].map(([value,label]) => <button type="button" className={view === value ? 'active' : ''} key={value} onClick={() => setView(value)}>{label}</button>)}</div><select className="input select" value={priority} onChange={(event) => setPriority(event.target.value)} aria-label="우선순위"><option value="">전체 우선순위</option><option value="high">높음</option><option value="medium">보통</option><option value="low">낮음</option></select></div>
-      </Card>
-      <div className="list-heading"><span>총 {total}개의 Todo</span><Button onClick={openCreate}>+ Todo 등록</Button></div>
+      </Card>}
+      <div className="list-heading"><span>{displayMode === 'grouped' ? `${groups.length}개 회사·직무 · 총 ${total}개 할 일` : `총 ${total}개의 할 일`}</span>{displayMode === 'list' && <Button onClick={() => openCreate()}>+ 할 일 등록</Button>}</div>
       {actionError && <p className="form-error jobs-action-error">{actionError}</p>}
-      {loading ? <Card><LoadingState message="Todo를 불러오는 중입니다." /></Card> : error ? <Card><ErrorState message={error} action={<Button onClick={loadTodos}>다시 시도</Button>} /></Card> : todos.length === 0 ? <Card><EmptyState title="조건에 맞는 Todo가 없습니다." description="새로운 할 일을 등록해보세요." action={<Button onClick={openCreate}>Todo 등록</Button>} /></Card> :
-        <div className="todo-list">{todos.map((todo) => { const priorityInfo = priorityMeta[todo.priority]; const linkLabel = todo.application_id ? applicationMap[todo.application_id] : jobMap[todo.job_id]; return <article className={`card todo-item ${todo.is_completed ? 'todo-item--completed' : ''}`} key={todo.id}><button className="todo-check" type="button" disabled={actionId === todo.id} onClick={() => toggleCompleted(todo)} aria-label={todo.is_completed ? '미완료로 변경' : '완료로 변경'}>{todo.is_completed ? '✓' : ''}</button><button className="todo-content" type="button" onClick={() => openEdit(todo)}><strong>{todo.title}</strong>{todo.description && <span>{todo.description}</span>}<div className="todo-meta"><Badge tone={priorityInfo.tone}>{priorityInfo.label}</Badge>{dueLabel(todo)}{linkLabel && <span className="todo-link-label">{linkLabel}</span>}</div></button><Button variant="secondary" onClick={() => setDeletingTodo(todo)}>삭제</Button></article> })}</div>}
-
-      <Modal isOpen={modalOpen} title={editingId ? 'Todo 수정' : 'Todo 등록'} className="modal--wide" onClose={() => !saving && setModalOpen(false)}><form className="job-form" onSubmit={handleSave}><Input id="todo-title" name="title" label="제목 *" value={form.title} onChange={updateForm} required /><label className="field" htmlFor="todo-description"><span className="field__label">설명</span><textarea id="todo-description" name="description" className="input textarea" value={form.description} onChange={updateForm} /></label><div className="form-grid form-grid--two"><label className="field" htmlFor="todo-priority"><span className="field__label">우선순위</span><select id="todo-priority" name="priority" className="input select" value={form.priority} onChange={updateForm}><option value="low">낮음</option><option value="medium">보통</option><option value="high">높음</option></select></label><Input id="todo-due" name="due_at" label="마감일과 시간" type="datetime-local" value={form.due_at} onChange={updateForm} /></div><div className="form-grid form-grid--two"><label className="field" htmlFor="todo-job"><span className="field__label">연결 공고</span><select id="todo-job" name="job_id" className="input select" value={form.job_id} onChange={updateForm}><option value="">연결 안 함</option>{jobs.map((job) => <option key={job.id} value={job.id}>{job.company_name} · {job.position}</option>)}</select></label><label className="field" htmlFor="todo-application"><span className="field__label">연결 지원 기록</span><select id="todo-application" name="application_id" className="input select" value={form.application_id} onChange={updateForm}><option value="">연결 안 함</option>{applications.map((item) => <option key={item.id} value={item.id}>{item.company_name} · {item.position}</option>)}</select></label></div>{formError && <p className="form-error">{formError}</p>}<div className="modal-actions"><Button type="button" variant="secondary" disabled={saving} onClick={() => setModalOpen(false)}>취소</Button><Button type="submit" disabled={saving}>{saving ? '저장 중...' : '저장'}</Button></div></form></Modal>
-      <Modal isOpen={Boolean(deletingTodo)} title="Todo 삭제" onClose={() => !deleting && setDeletingTodo(null)}><div className="delete-confirm"><p><strong>{deletingTodo?.title}</strong> Todo를 삭제하시겠습니까?</p><div className="modal-actions"><Button variant="secondary" disabled={deleting} onClick={() => setDeletingTodo(null)}>취소</Button><Button variant="danger" disabled={deleting} onClick={handleDelete}>{deleting ? '삭제 중...' : '삭제'}</Button></div></div></Modal>
+      {loading ? <Card><LoadingState message="할 일을 불러오는 중입니다." /></Card> : error ? <Card><ErrorState message={error} action={<Button onClick={loadData}>다시 시도</Button>} /></Card> : displayMode === 'grouped' ? (
+        groups.length ? <div className="todo-group-grid">{groups.map((group) => <TodoGroupCard key={group.key} title={group.title} subtitle={group.subtitle} applicationId={group.application?.id} todos={group.todos} actionId={actionId} onCreate={() => openCreate(group)} onEdit={openEdit} onToggle={toggle} onDelete={setDeleteTarget} />)}</div> : <Card><EmptyState title="표시할 회사·직무가 없습니다." description="지원 기록을 등록하면 준비할 일 박스가 생성됩니다." /></Card>
+      ) : todos.length === 0 ? <Card><EmptyState title="조건에 맞는 할 일이 없습니다." description="새로운 할 일을 등록해보세요." action={<Button onClick={() => openCreate()}>할 일 등록</Button>} /></Card> : (
+        <div className="todo-list">{todos.map((todo) => { const priorityInfo = priorityMeta[todo.priority]; const linkLabel = todo.application_id ? applicationMap[todo.application_id] : jobMap[todo.job_id]; return <article className={`card todo-item ${todo.is_completed ? 'todo-item--completed' : ''}`} key={todo.id}><button className="todo-check" type="button" disabled={actionId === todo.id} onClick={() => toggle(todo)} aria-label={todo.is_completed ? '미완료로 변경' : '완료로 변경'}>{todo.is_completed ? '✓' : ''}</button><button className="todo-content" type="button" onClick={() => openEdit(todo)}><strong>{todo.title}</strong>{todo.description && <span>{todo.description}</span>}<div className="todo-meta"><Badge tone={priorityInfo.tone}>{priorityInfo.label}</Badge>{dueLabel(todo)}{linkLabel && <span className="todo-link-label">{linkLabel}</span>}</div></button><Button variant="secondary" onClick={() => setDeleteTarget(todo)}>삭제</Button></article> })}</div>
+      )}
+      <TodoFormModal open={modalOpen} editing={Boolean(editingId)} form={form} setForm={setForm} jobs={jobs} applications={applications} fixedApplication={fixedApplication} saving={saving} error={formError} onClose={() => setModalOpen(false)} onSubmit={save} />
+      <Modal isOpen={Boolean(deleteTarget)} title="할 일 삭제" onClose={() => !deleting && setDeleteTarget(null)}><div className="delete-confirm"><p><strong>{deleteTarget?.title}</strong> 할 일을 삭제하시겠습니까?</p><div className="modal-actions"><Button variant="secondary" disabled={deleting} onClick={() => setDeleteTarget(null)}>취소</Button><Button variant="danger" disabled={deleting} onClick={remove}>{deleting ? '삭제 중...' : '삭제'}</Button></div></div></Modal>
     </section>
   )
 }

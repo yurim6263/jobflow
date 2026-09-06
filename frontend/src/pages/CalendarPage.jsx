@@ -12,7 +12,7 @@ import { usePageHeader } from '../contexts/PageHeaderContext.jsx'
 import { createPersonalEvent, deletePersonalEvent, getApplications, getCalendarEvents, getJobs, updatePersonalEvent } from '../services/api.js'
 
 const weekDays = ['일', '월', '화', '수', '목', '금', '토']
-const sourceLabels = { job: '공고 마감', application: '지원 일정', todo: 'Todo', personal: '등록 일정', interview: '면접 일정' }
+const sourceLabels = { job: '공고 마감', application: '지원 일정', todo: '할 일', personal: '등록 일정', interview: '면접 일정' }
 const statusLabels = { past: '지난 일정', today: '오늘', imminent: '임박', upcoming: '예정' }
 const emptyForm = { title: '', description: '', start_at: '', end_at: '', is_all_day: false, job_id: '', application_id: '' }
 
@@ -84,7 +84,7 @@ function CalendarPage() {
   const [view, setView] = useState('month')
   const grid = useMemo(() => monthGrid(month), [month])
 
-  usePageHeader('Calendar')
+  usePageHeader('캘린더')
 
   const loadEvents = useCallback(async () => {
     if (!accessToken) return

@@ -49,7 +49,7 @@ function JobsPage() {
   const [favoriteUpdatingId, setFavoriteUpdatingId] = useState(null)
   const [favoriteError, setFavoriteError] = useState('')
 
-  usePageHeader('채용공고 관리')
+  usePageHeader('관심 공고')
 
   const accessToken = session?.access_token
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
@@ -150,11 +150,11 @@ function JobsPage() {
         </div>
       </Card>
 
-      <div className="list-heading"><span>{resultDescription}</span><Button onClick={() => setIsModalOpen(true)}>+ 공고 등록</Button></div>
+      <div className="list-heading"><span>{resultDescription}</span><Button onClick={() => setIsModalOpen(true)}>+ 관심 공고 등록</Button></div>
       {favoriteError && <p className="form-error jobs-action-error" role="alert">{favoriteError}</p>}
       {loading ? <Card><LoadingState message="채용공고를 불러오는 중입니다." /></Card> :
         error ? <Card><ErrorState message={error} action={<Button variant="secondary" onClick={loadJobs}>다시 시도</Button>} /></Card> :
-          jobs.length === 0 ? <Card><EmptyState title={search || statusFilter || favoriteOnly ? '조건에 맞는 공고가 없습니다.' : '아직 등록된 공고가 없습니다.'} description="새 공고를 등록해 지원 준비를 시작해보세요." action={<Button onClick={() => setIsModalOpen(true)}>공고 등록</Button>} /></Card> :
+          jobs.length === 0 ? <Card><EmptyState title={search || statusFilter || favoriteOnly ? '조건에 맞는 공고가 없습니다.' : '아직 등록된 공고가 없습니다.'} description="새 공고를 등록해 지원 준비를 시작해보세요." action={<Button onClick={() => setIsModalOpen(true)}>관심 공고 등록</Button>} /></Card> :
             <div className="jobs-list">{jobs.map((job) => {
               const meta = statusMeta[job.application_status] ?? statusMeta.interested
               return <article className="card job-card" key={job.id}>
@@ -172,7 +172,7 @@ function JobsPage() {
 
       {!loading && !error && totalPages > 1 && <nav className="pagination" aria-label="채용공고 페이지"><Button variant="secondary" disabled={page === 1} onClick={() => setPage((current) => current - 1)}>이전</Button><span>{page} / {totalPages}</span><Button variant="secondary" disabled={page === totalPages} onClick={() => setPage((current) => current + 1)}>다음</Button></nav>}
 
-      <Modal isOpen={isModalOpen} title="채용공고 등록" className="modal--wide" onClose={() => !submitting && setIsModalOpen(false)}>
+      <Modal isOpen={isModalOpen} title="관심 공고 등록" className="modal--wide" onClose={() => !submitting && setIsModalOpen(false)}>
         <form className="job-form" onSubmit={handleCreate}>
           <div className="form-grid form-grid--two">
             <Input id="job-company" name="company_name" label="회사명 *" value={form.company_name} onChange={updateForm} required />
