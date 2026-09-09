@@ -4,12 +4,12 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import AppLayout from './layouts/AppLayout.jsx'
 import ApplicationsPage from './pages/ApplicationsPage.jsx'
+import AnalyticsPage from './pages/AnalyticsPage.jsx'
 import ApplicationDetailPage from './pages/ApplicationDetailPage.jsx'
 import CalendarPage from './pages/CalendarPage.jsx'
 import CareerPage from './pages/CareerPage.jsx'
 import DocumentsPage from './pages/DocumentsPage.jsx'
 import DocumentDetailPage from './pages/DocumentDetailPage.jsx'
-import ComingSoonPage from './pages/ComingSoonPage.jsx'
 import ProtectedRoute from './components/auth/ProtectedRoute.jsx'
 import HomePage from './pages/HomePage.jsx'
 import JobsPage from './pages/JobsPage.jsx'
@@ -43,7 +43,7 @@ function App() {
         <Route path="/career" element={<ProtectedRoute><CareerPage /></ProtectedRoute>} />
         <Route path="/interview" element={<ProtectedRoute><InterviewsPage /></ProtectedRoute>} />
         <Route path="/interview/:interviewId" element={<ProtectedRoute><InterviewDetailPage /></ProtectedRoute>} />
-        <Route path="/analytics" element={<ProtectedRoute><ComingSoonPage title="지원 분석" description="지원 현황과 공고 적합도 분석 화면을 준비하고 있습니다." /></ProtectedRoute>} />
+        <Route path="/analytics" element={<ProtectedRoute><AnalyticsPage /></ProtectedRoute>} />
         <Route path="/mypage" element={<ProtectedRoute><MyPage /></ProtectedRoute>} />
         <Route path="/ui-guide" element={<ProtectedRoute><UiGuidePage /></ProtectedRoute>} />
         <Route path="/404" element={<NotFoundPage />} />

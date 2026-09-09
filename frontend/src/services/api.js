@@ -153,6 +153,7 @@ export const deleteDocument = (token, id) => apiRequest(`/documents/${id}`, { ac
 export const duplicateDocument = (token, id) => apiRequest(`/documents/${id}/duplicate`, { accessToken: token, method: 'POST' })
 export const addDocumentItem = (token, id, body) => apiRequest(`/documents/${id}/items`, { accessToken: token, method: 'POST', body: JSON.stringify(body) })
 export const updateDocumentItem = (token, id, itemId, body) => apiRequest(`/documents/${id}/items/${itemId}`, { accessToken: token, method: 'PATCH', body: JSON.stringify(body) })
+export const reviewDocumentItem = (token, id, itemId, focus) => apiRequest(`/documents/${id}/items/${itemId}/ai-review`, { accessToken: token, method: 'POST', body: JSON.stringify({ focus }) })
 export const deleteDocumentItem = (token, id, itemId) => apiRequest(`/documents/${id}/items/${itemId}`, { accessToken: token, method: 'DELETE' })
 export const reorderDocumentItems = (token, id, itemIds) => apiRequest(`/documents/${id}/items/order`, { accessToken: token, method: 'PUT', body: JSON.stringify({ item_ids: itemIds }) })
 export const addDocumentAttachment = (token, id, body) => apiRequest(`/documents/${id}/attachments`, { accessToken: token, method: 'POST', body: JSON.stringify(body) })
@@ -187,6 +188,12 @@ export const updateInterviewQuestion = (token, id, questionId, body) => apiReque
 export const deleteInterviewQuestion = (token, id, questionId) => apiRequest(`/interviews/${id}/questions/${questionId}`, { accessToken: token, method: 'DELETE' })
 export const reorderInterviewQuestions = (token, id, questionIds) => apiRequest(`/interviews/${id}/questions/order`, { accessToken: token, method: 'PUT', body: JSON.stringify({ question_ids: questionIds }) })
 export const getDashboardSummary = (token) => apiRequest('/dashboard/summary', { accessToken: token })
+export function getAnalyticsOverview(token, startDate, endDate) {
+  const query = new URLSearchParams()
+  if (startDate) query.set('start_date', startDate)
+  if (endDate) query.set('end_date', endDate)
+  return apiRequest(`/analytics/overview?${query}`, { accessToken: token })
+}
 export const analyzeJobUrl = (token, url) => apiRequest('/job-imports/analyze', { accessToken: token, method: 'POST', body: JSON.stringify({ url }) })
 export function getJobImports(token, params = {}) {
   const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value !== '' && value != null)).toString()

@@ -33,6 +33,7 @@ function AppLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const [pageHeader, setPageHeader] = useState(null)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const nickname = profile?.display_name || user?.user_metadata?.display_name
   const accountLabel = nickname ? `${nickname} 님` : user?.email
 
@@ -42,43 +43,16 @@ function AppLayout() {
   }
 
   return (
-    <div className="app-layout">
-      <aside className="sidebar">
-        <NavLink className="logo" to="/" aria-label="JobFlow 홈">
-          <img src="/assets/jobflow-logo.png" alt="JobFlow" />
-        </NavLink>
-        <nav className="nav-list" aria-label="주요 메뉴">
-          <div className="nav-group">
-            <NavLink to="/"><SidebarIcon name="home" /><span>홈</span></NavLink>
-          </div>
-          <div className="nav-group">
-            <span className="nav-section-title">채용 관리</span>
-            <NavLink to="/job-inbox"><SidebarIcon name="inbox" /><span>공고 수집</span></NavLink>
-            <NavLink to="/jobs"><SidebarIcon name="jobs" /><span>관심 공고</span></NavLink>
-            <NavLink to="/applications"><SidebarIcon name="applications" /><span>지원 현황</span></NavLink>
-          </div>
-          <div className="nav-group">
-            <span className="nav-section-title">일정 관리</span>
-            <NavLink to="/todos"><SidebarIcon name="todos" /><span>할 일</span></NavLink>
-            <NavLink to="/calendar"><SidebarIcon name="calendar" /><span>캘린더</span></NavLink>
-          </div>
-          <div className="nav-group">
-            <span className="nav-section-title">취업 준비</span>
-            <NavLink to="/career"><SidebarIcon name="career" /><span>경력 관리</span></NavLink>
-            <NavLink to="/documents"><SidebarIcon name="documents" /><span>지원 문서</span></NavLink>
-            <NavLink to="/interview"><SidebarIcon name="interview" /><span>면접 준비</span></NavLink>
-          </div>
-          <div className="nav-group">
-            <span className="nav-section-title">인사이트</span>
-            <NavLink to="/analytics"><SidebarIcon name="analytics" /><span>지원 분석</span></NavLink>
-          </div>
-        </nav>
-      </aside>
-      <div className="page-area">
-        <header className="header">
+    <div className={`app-layout ${sidebarCollapsed ? 'app-layout--sidebar-collapsed' : ''}`}>
+      <header className="header">
+        <div className="header__left">
+          <NavLink className="header__logo" to="/" aria-label="JobFlow 홈">
+            <img src="/assets/jobflow-logo.png" alt="JobFlow" />
+          </NavLink>
           <strong className="header__title">{pageHeader?.title || defaultPageTitle(location.pathname)}</strong>
-          <div className="header__right">
-            {pageHeader?.actionLabel && <Button onClick={pageHeader.onAction}>{pageHeader.actionLabel}</Button>}
+        </div>
+        <div className="header__right">
+          {pageHeader?.actionLabel && <Button onClick={pageHeader.onAction}>{pageHeader.actionLabel}</Button>}
           {!loading && (
             <div className="header__auth">
               {user ? (
@@ -95,11 +69,45 @@ function AppLayout() {
               )}
             </div>
           )}
+        </div>
+      </header>
+      <div className="app-body">
+        <aside className={`sidebar ${sidebarCollapsed ? 'sidebar--collapsed' : ''}`}>
+          <button className="sidebar-toggle" type="button" aria-label={sidebarCollapsed ? '사이드바 펼치기' : '사이드바 접기'} aria-expanded={!sidebarCollapsed} onClick={() => setSidebarCollapsed((value) => !value)}>
+            <span /><span /><span />
+          </button>
+          <nav className="nav-list" aria-label="주요 메뉴">
+          <div className="nav-group">
+            <NavLink to="/" title="홈"><SidebarIcon name="home" /><span>홈</span></NavLink>
           </div>
-        </header>
+          <div className="nav-group">
+            <span className="nav-section-title">채용 관리</span>
+            <NavLink to="/job-inbox" title="공고 수집"><SidebarIcon name="inbox" /><span>공고 수집</span></NavLink>
+            <NavLink to="/jobs" title="관심 공고"><SidebarIcon name="jobs" /><span>관심 공고</span></NavLink>
+            <NavLink to="/applications" title="지원 현황"><SidebarIcon name="applications" /><span>지원 현황</span></NavLink>
+          </div>
+          <div className="nav-group">
+            <span className="nav-section-title">일정 관리</span>
+            <NavLink to="/todos" title="할 일"><SidebarIcon name="todos" /><span>할 일</span></NavLink>
+            <NavLink to="/calendar" title="캘린더"><SidebarIcon name="calendar" /><span>캘린더</span></NavLink>
+          </div>
+          <div className="nav-group">
+            <span className="nav-section-title">취업 준비</span>
+            <NavLink to="/career" title="경력 관리"><SidebarIcon name="career" /><span>경력 관리</span></NavLink>
+            <NavLink to="/documents" title="지원 문서"><SidebarIcon name="documents" /><span>지원 문서</span></NavLink>
+            <NavLink to="/interview" title="면접 준비"><SidebarIcon name="interview" /><span>면접 준비</span></NavLink>
+          </div>
+          <div className="nav-group">
+            <span className="nav-section-title">인사이트</span>
+            <NavLink to="/analytics" title="지원 분석"><SidebarIcon name="analytics" /><span>지원 분석</span></NavLink>
+          </div>
+          </nav>
+        </aside>
+        <div className="page-area">
         <PageHeaderProvider setPageHeader={setPageHeader}>
           <main className="main-content"><Outlet /></main>
         </PageHeaderProvider>
+        </div>
       </div>
     </div>
   )

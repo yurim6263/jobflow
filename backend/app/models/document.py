@@ -107,3 +107,17 @@ class DocumentListResponse(BaseModel):
 
 class ReorderItemsRequest(BaseModel):
     item_ids: list[UUID]
+
+
+class DocumentReviewRequest(BaseModel):
+    focus: Literal["overall", "clarity", "impact", "job_fit"] = "overall"
+
+
+class DocumentReviewResponse(BaseModel):
+    summary: str
+    strengths: list[str]
+    improvements: list[str]
+    missing_information: list[str]
+    revised_answer: str
+    character_count: int
+    used_sources: list[dict[str, str]] = Field(default_factory=list)

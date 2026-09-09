@@ -1,7 +1,7 @@
 """Documents API와 문서 항목 생성 및 로그인 보호를 검사합니다."""
 
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from uuid import UUID
 
 from fastapi.testclient import TestClient
@@ -49,6 +49,25 @@ class DocumentsApiTests(unittest.TestCase):
           "created_at": "2026-09-01T00:00:00Z", "updated_at": "2026-09-01T00:00:00Z"}
         response = self.client.post(f"/documents/{DOC_ID}/items", json={"prompt": "지원 동기", "max_characters": 500})
         self.assertEqual(response.status_code, 201)
+
+    @patch("app.routers.documents.review_document_item")
+    def test_review_item(self, review):
+        self.service.get_item_context.return_value = (
+            {"title": "ABC 지원서", "document_type": "cover_letter"},
+            {"prompt": "지원 동기", "answer": "문제를 개선했습니다.", "max_characters": 500},
+            {"company_name": "ABC", "position": "백엔드 개발자"},
+            {"projects": [{"id": "project-1", "name": "JobFlow"}]},
+        )
+        review.return_value = {"summary": "핵심 경험이 분명합니다.", "strengths": ["간결함"], "improvements": ["성과 구체화"], "missing_information": [], "revised_answer": "문제를 분석해 개선했습니다.", "character_count": 15, "used_sources": []}
+        response = self.client.post(f"/documents/{DOC_ID}/items/cccccccc-cccc-4ccc-8ccc-cccccccccccc/ai-review", json={"focus": "job_fit"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["strengths"], ["간결함"])
+        review.assert_called_once()
+
+    def test_review_missing_item_returns_404(self):
+        self.service.get_item_context.return_value = None
+        response = self.client.post(f"/documents/{DOC_ID}/items/cccccccc-cccc-4ccc-8ccc-cccccccccccc/ai-review", json={})
+        self.assertEqual(response.status_code, 404)
 
 
 class DocumentsAuthenticationTests(unittest.TestCase):

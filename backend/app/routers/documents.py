@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from app.dependencies.auth import AuthenticatedUser, get_current_user
 from app.models.document import *
 from app.services.documents import DocumentsService
+from app.services.document_ai import review_document_item
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -68,6 +69,14 @@ def update_item(document_id: UUID, item_id: UUID, payload: DocumentItemUpdate, s
     result = service.update_item(document_id, item_id, payload)
     if result is None: raise HTTPException(status_code=404, detail="항목을 찾을 수 없습니다.")
     return result
+
+
+@router.post("/{document_id}/items/{item_id}/ai-review", response_model=DocumentReviewResponse)
+def review_item(document_id: UUID, item_id: UUID, payload: DocumentReviewRequest, service: DocumentsService = Depends(get_documents_service)):
+    context = service.get_item_context(document_id, item_id)
+    if context is None: raise HTTPException(status_code=404, detail="첨삭할 항목을 찾을 수 없습니다.")
+    document, item, job, career = context
+    return review_document_item(document, item, job, career, payload.focus)
 
 
 @router.delete("/{document_id}/items/{item_id}", status_code=204)

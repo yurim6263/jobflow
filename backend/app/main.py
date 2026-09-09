@@ -10,6 +10,7 @@ from postgrest.exceptions import APIError
 
 from app.core.config import settings
 from app.routers.account import router as account_router
+from app.routers.analytics import router as analytics_router
 from app.routers.applications import router as applications_router
 from app.routers.calendar import router as calendar_router
 from app.routers.career import router as career_router
@@ -35,6 +36,7 @@ app.add_middleware(
 )
 app.include_router(health_router)
 app.include_router(account_router)
+app.include_router(analytics_router)
 app.include_router(jobs_router)
 app.include_router(applications_router)
 app.include_router(todos_router)

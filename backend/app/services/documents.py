@@ -95,6 +95,25 @@ class DocumentsService:
     def delete_item(self, document_id: UUID, item_id: UUID) -> bool:
         return bool(self.client.table("document_items").delete().eq("id", str(item_id)).eq("document_id", str(document_id)).select("id").execute().data)
 
+    def get_item_context(self, document_id: UUID, item_id: UUID):
+        document = self.client.table("documents").select("id,title,document_type,job_id").eq("id", str(document_id)).maybe_single().execute().data
+        if document is None: return None
+        item = self.client.table("document_items").select("*").eq("id", str(item_id)).eq("document_id", str(document_id)).maybe_single().execute().data
+        if item is None: return None
+        job = None
+        if document.get("job_id"):
+            job = self.client.table("jobs").select("company_name,position,description,required_skills,preferred_skills").eq("id", document["job_id"]).maybe_single().execute().data
+        career = {
+            "experiences": self.client.table("career_experiences").select("id,company_name,position,start_date,end_date,is_current,responsibilities,achievements").execute().data,
+            "projects": self.client.table("career_projects").select("id,name,role,start_date,end_date,description,achievements,technologies").execute().data,
+            "educations": self.client.table("career_educations").select("id,school_name,major,degree,start_date,end_date,status,description").execute().data,
+            "activities": self.client.table("career_activities").select("id,activity_type,name,organizer,start_date,end_date,role,description,achievements").execute().data,
+            "certifications": self.client.table("career_certifications").select("id,name,issuer,acquired_date,expires_at").execute().data,
+            "awards": self.client.table("career_awards").select("id,title,issuer,awarded_date,description").execute().data,
+            "skills": self.client.table("career_skills").select("id,name,category,proficiency,months_experience,last_used_at,description").execute().data,
+        }
+        return document, item, job, career
+
     def reorder(self, document_id: UUID, item_ids: list[UUID]) -> bool:
         current = self.client.table("document_items").select("id").eq("document_id", str(document_id)).execute().data
         if {row["id"] for row in current} != {str(value) for value in item_ids}: raise HTTPException(status_code=400, detail="항목 순서 정보가 올바르지 않습니다.")
