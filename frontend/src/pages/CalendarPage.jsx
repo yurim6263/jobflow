@@ -81,10 +81,17 @@ function CalendarPage() {
   const [expandedDay, setExpandedDay] = useState(null)
   const [jobs, setJobs] = useState([])
   const [applications, setApplications] = useState([])
-  const [view, setView] = useState('month')
+  const [view, setView] = useState(() => window.matchMedia('(max-width: 640px)').matches ? 'list' : 'month')
   const grid = useMemo(() => monthGrid(month), [month])
 
   usePageHeader('캘린더')
+
+  useEffect(() => {
+    const mobileQuery = window.matchMedia('(max-width: 640px)')
+    const preferListView = (event) => { if (event.matches) setView('list') }
+    mobileQuery.addEventListener('change', preferListView)
+    return () => mobileQuery.removeEventListener('change', preferListView)
+  }, [])
 
   const loadEvents = useCallback(async () => {
     if (!accessToken) return

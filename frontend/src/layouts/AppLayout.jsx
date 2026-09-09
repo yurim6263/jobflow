@@ -1,6 +1,6 @@
 // 공통 사이드바와 상단바를 배치하고 현재 페이지 내용을 표시합니다.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import Button from '../components/ui/Button.jsx'
 import SidebarIcon from '../components/ui/SidebarIcon.jsx'
@@ -33,9 +33,23 @@ function AppLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const [pageHeader, setPageHeader] = useState(null)
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-  const nickname = profile?.display_name || user?.user_metadata?.display_name
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 640px)').matches)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.matchMedia('(max-width: 900px)').matches)
+  const nickname = profile?.display_name || user?.user_metadata?.display_name || user?.user_metadata?.full_name || user?.user_metadata?.name
   const accountLabel = nickname ? `${nickname} 님` : user?.email
+
+  useEffect(() => {
+    const mobileQuery = window.matchMedia('(max-width: 640px)')
+    const compactQuery = window.matchMedia('(max-width: 900px)')
+    const handleMobile = (event) => setIsMobile(event.matches)
+    const handleCompact = (event) => { if (event.matches) setSidebarCollapsed(true) }
+    mobileQuery.addEventListener('change', handleMobile)
+    compactQuery.addEventListener('change', handleCompact)
+    return () => {
+      mobileQuery.removeEventListener('change', handleMobile)
+      compactQuery.removeEventListener('change', handleCompact)
+    }
+  }, [])
 
   async function handleSignOut() {
     await signOut()
@@ -46,6 +60,9 @@ function AppLayout() {
     <div className={`app-layout ${sidebarCollapsed ? 'app-layout--sidebar-collapsed' : ''}`}>
       <header className="header">
         <div className="header__left">
+          <button className="header__menu-toggle" type="button" aria-label={sidebarCollapsed ? '메뉴 열기' : '메뉴 닫기'} aria-expanded={!sidebarCollapsed} onClick={() => setSidebarCollapsed((value) => !value)}>
+            <span /><span /><span />
+          </button>
           <NavLink className="header__logo" to="/" aria-label="JobFlow 홈">
             <img src="/assets/jobflow-logo.png" alt="JobFlow" />
           </NavLink>
@@ -76,7 +93,7 @@ function AppLayout() {
           <button className="sidebar-toggle" type="button" aria-label={sidebarCollapsed ? '사이드바 펼치기' : '사이드바 접기'} aria-expanded={!sidebarCollapsed} onClick={() => setSidebarCollapsed((value) => !value)}>
             <span /><span /><span />
           </button>
-          <nav className="nav-list" aria-label="주요 메뉴">
+          <nav className="nav-list" aria-label="주요 메뉴" onClick={() => { if (isMobile) setSidebarCollapsed(true) }}>
           <div className="nav-group">
             <NavLink to="/" title="홈"><SidebarIcon name="home" /><span>홈</span></NavLink>
           </div>
@@ -102,7 +119,9 @@ function AppLayout() {
             <NavLink to="/analytics" title="지원 분석"><SidebarIcon name="analytics" /><span>지원 분석</span></NavLink>
           </div>
           </nav>
+          {!loading && user && <div className="sidebar-mobile-account"><span>{accountLabel}</span><NavLink className="button button--secondary" to="/mypage" onClick={() => setSidebarCollapsed(true)}>마이페이지</NavLink><Button variant="secondary" onClick={handleSignOut}>로그아웃</Button></div>}
         </aside>
+        {isMobile && !sidebarCollapsed && <button className="sidebar-backdrop" type="button" aria-label="메뉴 닫기" onClick={() => setSidebarCollapsed(true)} />}
         <div className="page-area">
         <PageHeaderProvider setPageHeader={setPageHeader}>
           <main className="main-content"><Outlet /></main>

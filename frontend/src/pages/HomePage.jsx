@@ -107,7 +107,7 @@ function HomePage() {
       </Card>
     );
   const nickname =
-    profile?.display_name || user?.user_metadata?.display_name || user?.email;
+    profile?.display_name || user?.user_metadata?.display_name || user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email;
   const summaryCards = [
     ["관리 중인 공고", data.counts.jobs, "/jobs", "저장한 채용공고"],
     [

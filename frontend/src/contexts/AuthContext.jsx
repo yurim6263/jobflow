@@ -30,7 +30,7 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
-  async function refreshProfile(userId = session?.user?.id) {
+  async function refreshProfile(userId = session?.user?.id, authUser = session?.user) {
     if (!userId) {
       setProfile(null)
       return
@@ -42,11 +42,30 @@ export function AuthProvider({ children }) {
       .eq('id', userId)
       .maybeSingle()
 
-    if (!error) setProfile(data)
+    if (error) return
+
+    let nextProfile = data
+    const providers = authUser?.app_metadata?.providers ?? []
+    const isGoogleUser = authUser?.app_metadata?.provider === 'google' || providers.includes('google')
+    const googleName = authUser?.user_metadata?.full_name || authUser?.user_metadata?.name
+
+    if (data && !data.display_name && isGoogleUser && googleName?.trim()) {
+      const displayName = Array.from(googleName.trim()).slice(0, 10).join('')
+      const { data: updatedProfile, error: updateError } = await supabase
+        .from('profiles')
+        .update({ display_name: displayName })
+        .eq('id', userId)
+        .select('id, display_name')
+        .maybeSingle()
+
+      if (!updateError && updatedProfile) nextProfile = updatedProfile
+    }
+
+    setProfile(nextProfile)
   }
 
   useEffect(() => {
-    refreshProfile(session?.user?.id)
+    refreshProfile(session?.user?.id, session?.user)
   }, [session?.user?.id])
 
   const value = useMemo(() => ({

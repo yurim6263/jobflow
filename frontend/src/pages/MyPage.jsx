@@ -26,10 +26,13 @@ function MyPage() {
   const [deleteConfirm, setDeleteConfirm] = useState('')
   const [deleteError, setDeleteError] = useState('')
   const [deleting, setDeleting] = useState(false)
+  const authProviders = user?.app_metadata?.providers ?? []
+  const hasPasswordLogin = user?.app_metadata?.provider === 'email' || authProviders.includes('email')
+  const isGoogleOnly = !hasPasswordLogin && (user?.app_metadata?.provider === 'google' || authProviders.includes('google'))
 
   useEffect(() => {
-    setNickname(profile?.display_name ?? user?.user_metadata?.display_name ?? '')
-  }, [profile?.display_name, user?.user_metadata?.display_name])
+    setNickname(profile?.display_name ?? user?.user_metadata?.display_name ?? user?.user_metadata?.full_name ?? user?.user_metadata?.name ?? '')
+  }, [profile?.display_name, user?.user_metadata?.display_name, user?.user_metadata?.full_name, user?.user_metadata?.name])
 
   async function verifyPassword(password) {
     const { error } = await supabase.auth.signInWithPassword({
@@ -110,7 +113,7 @@ function MyPage() {
     }
 
     setDeleting(true)
-    if (!(await verifyPassword(deletePassword))) {
+    if (!isGoogleOnly && !(await verifyPassword(deletePassword))) {
       setDeleteError('현재 비밀번호가 올바르지 않습니다.')
       setDeleting(false)
       return
@@ -144,19 +147,21 @@ function MyPage() {
           <Button type="submit" disabled={savingProfile}>{savingProfile ? '저장 중...' : '닉네임 저장'}</Button>
         </form>
 
-        <form className="card settings-card" onSubmit={handlePasswordSubmit}>
-          <div><h2>비밀번호 변경</h2><p>본인 확인을 위해 현재 비밀번호가 필요합니다.</p></div>
-          <Input id="current-password" label="현재 비밀번호" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required />
-          <Input id="new-password" label="새 비밀번호" type="password" autoComplete="new-password" minLength={6} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required />
-          <Input id="new-password-confirm" label="새 비밀번호 확인" type="password" autoComplete="new-password" minLength={6} value={newPasswordConfirm} onChange={(event) => setNewPasswordConfirm(event.target.value)} required />
-          {passwordError && <p className="form-error" role="alert">{passwordError}</p>}
-          {passwordMessage && <p className="form-notice" role="status">{passwordMessage}</p>}
-          <Button type="submit" disabled={savingPassword}>{savingPassword ? '변경 중...' : '비밀번호 변경'}</Button>
-        </form>
+        {hasPasswordLogin && (
+          <form className="card settings-card" onSubmit={handlePasswordSubmit}>
+            <div><h2>비밀번호 변경</h2><p>본인 확인을 위해 현재 비밀번호가 필요합니다.</p></div>
+            <Input id="current-password" label="현재 비밀번호" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required />
+            <Input id="new-password" label="새 비밀번호" type="password" autoComplete="new-password" minLength={6} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required />
+            <Input id="new-password-confirm" label="새 비밀번호 확인" type="password" autoComplete="new-password" minLength={6} value={newPasswordConfirm} onChange={(event) => setNewPasswordConfirm(event.target.value)} required />
+            {passwordError && <p className="form-error" role="alert">{passwordError}</p>}
+            {passwordMessage && <p className="form-notice" role="status">{passwordMessage}</p>}
+            <Button type="submit" disabled={savingPassword}>{savingPassword ? '변경 중...' : '비밀번호 변경'}</Button>
+          </form>
+        )}
 
         <form className="card settings-card settings-card--danger" onSubmit={handleDeleteSubmit}>
-          <div><h2>회원탈퇴</h2><p>탈퇴하면 프로필과 모든 채용공고가 영구 삭제됩니다.</p></div>
-          <Input id="delete-password" label="현재 비밀번호" type="password" autoComplete="current-password" value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} required />
+          <div><h2>회원탈퇴</h2><p>탈퇴하면 프로필과 모든 채용공고가 영구 삭제됩니다.{isGoogleOnly ? ' Google 계정 자체는 삭제되지 않습니다.' : ''}</p></div>
+          {!isGoogleOnly && <Input id="delete-password" label="현재 비밀번호" type="password" autoComplete="current-password" value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} required />}
           <Input id="delete-confirm" label="확인을 위해 ‘회원탈퇴’를 입력하세요" value={deleteConfirm} onChange={(event) => setDeleteConfirm(event.target.value)} required />
           {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
           <Button type="submit" variant="danger" disabled={deleting}>{deleting ? '탈퇴 처리 중...' : '회원탈퇴'}</Button>
