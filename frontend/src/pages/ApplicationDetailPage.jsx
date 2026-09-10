@@ -7,6 +7,7 @@ import Button from '../components/ui/Button.jsx'
 import Card from '../components/ui/Card.jsx'
 import Input from '../components/ui/Input.jsx'
 import Modal from '../components/ui/Modal.jsx'
+import Select from '../components/ui/Select.jsx'
 import PreparationTodoBox from '../components/todos/PreparationTodoBox.jsx'
 import { ErrorState, LoadingState } from '../components/ui/PageState.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
@@ -58,8 +59,7 @@ function ApplicationDetailPage() {
 
   useEffect(() => { loadApplication() }, [loadApplication])
 
-  function handleStageChange(event) {
-    const nextStage = event.target.value
+  function handleStageChange(nextStage) {
     setStage(nextStage)
     setResult(nextStage === 'completed' ? (result === 'pending' ? 'accepted' : result) : 'pending')
   }
@@ -106,7 +106,7 @@ function ApplicationDetailPage() {
   const resultInfo = applicationResultMeta[application.result]
 
   return (
-    <section>
+    <section className="application-detail-page">
       <Link className="back-link" to="/applications">← 지원 현황 목록</Link>
       <div className="detail-heading">
         <div><p className="detail-company">{application.company_name}</p><h1>{application.position}</h1><div className="detail-badges"><Badge tone={stageInfo.tone}>{stageInfo.label}</Badge>{application.result !== 'pending' && <Badge tone={resultInfo.tone}>{resultInfo.label}</Badge>}{application.job_id && <Badge>관심 공고 연결</Badge>}</div></div>
@@ -121,8 +121,8 @@ function ApplicationDetailPage() {
           <form className="application-edit-form" onSubmit={handleSave}>
             <div className="form-grid form-grid--two"><Input id="detail-application-company" label="회사명" value={companyName} onChange={(event) => setCompanyName(event.target.value)} required /><Input id="detail-application-position" label="직무명" value={position} onChange={(event) => setPosition(event.target.value)} required /></div>
             <div className="form-grid form-grid--two">
-              <label className="field" htmlFor="detail-application-stage"><span className="field__label">전형 단계</span><select id="detail-application-stage" className="input select" value={stage} onChange={handleStageChange}>{applicationStages.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-              <label className="field" htmlFor="detail-application-result"><span className="field__label">최종 결과</span><select id="detail-application-result" className="input select" value={result} disabled={stage !== 'completed'} onChange={(event) => setResult(event.target.value)}><option value="pending">결과 대기</option>{applicationResults.filter(([value]) => value !== 'pending').map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+              <Select id="detail-application-stage" label="전형 단계" options={applicationStages.map(([value,label]) => ({ value,label }))} value={stage} onChange={handleStageChange} />
+              <Select id="detail-application-result" label="최종 결과" options={[{ value:'pending', label:'결과 대기' }, ...applicationResults.filter(([value]) => value !== 'pending').map(([value,label]) => ({ value,label }))]} value={result} disabled={stage !== 'completed'} onChange={setResult} />
             </div>
             <label className="field" htmlFor="detail-application-notes"><span className="field__label">메모</span><textarea id="detail-application-notes" className="input textarea application-notes" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="지원 과정에서 기억할 내용을 작성하세요." /></label>
             {saveError && <p className="form-error" role="alert">{saveError}</p>}{saveMessage && <p className="form-notice" role="status">{saveMessage}</p>}

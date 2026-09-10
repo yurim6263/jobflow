@@ -3,6 +3,7 @@ import Badge from '../ui/Badge.jsx'
 import Button from '../ui/Button.jsx'
 import Input from '../ui/Input.jsx'
 import Modal from '../ui/Modal.jsx'
+import Select from '../ui/Select.jsx'
 
 export const emptyTodoForm = { title: '', description: '', priority: 'medium', due_at: '', job_id: '', application_id: '' }
 
@@ -87,12 +88,12 @@ export function TodoFormModal({ open, editing, form, setForm, jobs = [], applica
         <Input id="todo-title" name="title" label="제목 *" value={form.title} onChange={change} required />
         <label className="field" htmlFor="todo-description"><span className="field__label">설명</span><textarea id="todo-description" name="description" className="input textarea" value={form.description} onChange={change} /></label>
         <div className="form-grid form-grid--two">
-          <label className="field" htmlFor="todo-priority"><span className="field__label">우선순위</span><select id="todo-priority" name="priority" className="input select" value={form.priority} onChange={change}><option value="low">낮음</option><option value="medium">보통</option><option value="high">높음</option></select></label>
+          <Select id="todo-priority" name="priority" label="우선순위" options={[{value:'low',label:'낮음'},{value:'medium',label:'보통'},{value:'high',label:'높음'}]} value={form.priority} onChange={(value)=>setForm((current)=>({...current,priority:value}))}/>
           <Input id="todo-due" name="due_at" label="마감일과 시간" type="datetime-local" value={form.due_at} onChange={change} />
         </div>
         {!fixedApplication && <div className="form-grid form-grid--two">
-          <label className="field" htmlFor="todo-job"><span className="field__label">연결 공고</span><select id="todo-job" name="job_id" className="input select" value={form.job_id} onChange={change}><option value="">연결 안 함</option>{jobs.map((job) => <option key={job.id} value={job.id}>{job.company_name} · {job.position}</option>)}</select></label>
-          <label className="field" htmlFor="todo-application"><span className="field__label">연결 지원 기록</span><select id="todo-application" name="application_id" className="input select" value={form.application_id} onChange={change}><option value="">연결 안 함</option>{applications.map((item) => <option key={item.id} value={item.id}>{item.company_name} · {item.position}</option>)}</select></label>
+          <Select id="todo-job" name="job_id" label="연결 공고" options={[{value:'',label:'연결 안 함'},...jobs.map((job)=>({value:job.id,label:`${job.company_name} · ${job.position}`}))]} value={form.job_id} onChange={(value)=>setForm((current)=>({...current,job_id:value,application_id:value===current.job_id?current.application_id:''}))}/>
+          <Select id="todo-application" name="application_id" label="연결 지원 기록" options={[{value:'',label:'연결 안 함'},...applications.map((item)=>({value:item.id,label:`${item.company_name} · ${item.position}`}))]} value={form.application_id} onChange={(value)=>setForm((current)=>{const selected=applications.find((item)=>item.id===value);return {...current,application_id:value,job_id:selected?.job_id??current.job_id}})}/>
         </div>}
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="modal-actions"><Button type="button" variant="secondary" disabled={saving} onClick={onClose}>취소</Button><Button type="submit" disabled={saving}>{saving ? '저장 중...' : '저장'}</Button></div>

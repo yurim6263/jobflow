@@ -133,7 +133,7 @@ function MyPage() {
   }
 
   return (
-    <section>
+    <section className="mypage-page">
       <h1>마이페이지</h1>
       <p className="page-description">계정 정보와 보안 설정을 관리하세요.</p>
 

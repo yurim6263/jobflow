@@ -7,6 +7,7 @@ import Button from '../components/ui/Button.jsx'
 import Card from '../components/ui/Card.jsx'
 import Input from '../components/ui/Input.jsx'
 import Modal from '../components/ui/Modal.jsx'
+import Select from '../components/ui/Select.jsx'
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/PageState.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { usePageHeader } from '../contexts/PageHeaderContext.jsx'
@@ -87,15 +88,15 @@ function ApplicationsPage() {
   }
 
   return (
-    <section>
+    <section className="applications-page">
       <Card className="jobs-toolbar">
         <form className="jobs-search" onSubmit={(event) => { event.preventDefault(); setSearch(searchInput.trim()) }}>
           <input className="input" type="search" placeholder="회사명 또는 직무명 검색" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} />
           <Button type="submit" variant="secondary">검색</Button>
         </form>
         <div className="jobs-filters">
-          <select className="input select" value={stageFilter} onChange={(event) => setStageFilter(event.target.value)} aria-label="전형 단계"><option value="">전체 단계</option>{applicationStages.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-          <select className="input select" value={resultFilter} onChange={(event) => setResultFilter(event.target.value)} aria-label="최종 결과"><option value="">전체 결과</option>{applicationResults.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+          <Select ariaLabel="전형 단계" options={[{ value: '', label: '전체 단계' }, ...applicationStages.map(([value, label]) => ({ value, label }))]} value={stageFilter} onChange={setStageFilter} placeholder="전체 단계" />
+          <Select ariaLabel="최종 결과" options={[{ value: '', label: '전체 결과' }, ...applicationResults.map(([value, label]) => ({ value, label }))]} value={resultFilter} onChange={setResultFilter} placeholder="전체 결과" />
         </div>
       </Card>
       <div className="list-heading"><span>{total ? `총 ${total}개의 지원 기록` : '등록된 지원 기록이 없습니다.'}</span><Button onClick={() => setIsCreateOpen(true)}>+ 지원 기록</Button></div>
@@ -113,7 +114,7 @@ function ApplicationsPage() {
         <form className="job-form" onSubmit={handleCreate}>
           <Input id="application-company" label="회사명 *" value={companyName} onChange={(event) => setCompanyName(event.target.value)} required />
           <Input id="application-position" label="직무명 *" value={position} onChange={(event) => setPosition(event.target.value)} required />
-          <label className="field" htmlFor="application-stage"><span className="field__label">현재 단계</span><select id="application-stage" className="input select" value={stage} onChange={(event) => setStage(event.target.value)}><option value="preparing">지원 준비</option><option value="applied">지원 완료</option></select></label>
+          <Select id="application-stage" label="현재 단계" options={[{ value:'preparing', label:'지원 준비' },{ value:'applied', label:'지원 완료' }]} value={stage} onChange={setStage} />
           <label className="field" htmlFor="application-notes"><span className="field__label">메모</span><textarea id="application-notes" className="input textarea" value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
           {formError && <p className="form-error" role="alert">{formError}</p>}
           <div className="modal-actions"><Button type="button" variant="secondary" disabled={submitting} onClick={() => setIsCreateOpen(false)}>취소</Button><Button type="submit" disabled={submitting}>{submitting ? '등록 중...' : '등록'}</Button></div>

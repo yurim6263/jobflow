@@ -2,21 +2,23 @@
 /* 색상이나 크기를 바꿀 때 이곳만 수정하면 됩니다. */
 
 :root {
-  --color-primary: #3b82f6;
-  --color-primary-hover: #2563eb;
-  --color-primary-light: #eff6ff;
-  --color-background: #f8fafc;
+  --color-primary: #7c8fc4;
+  --color-primary-hover: #697db5;
+  --color-primary-light: #f0f3fa;
+  --color-primary-dark: #586da8;
+  --color-background: #f1f4f7;
   --color-surface: #ffffff;
-  --color-border: #e2e8f0;
-  --color-text: #0f172a;
-  --color-text-secondary: #64748b;
-  --color-text-muted: #94a3b8;
-  --color-success: #10b981;
-  --color-warning: #f59e0b;
-  --color-danger: #ef4444;
-  --radius-small: 8px;
-  --radius-card: 12px;
-  --shadow-card: 0 2px 8px rgba(15, 23, 42, 0.04);
+  --color-border: #dfe4eb;
+  --color-text: #263141;
+  --color-text-secondary: #647084;
+  --color-text-muted: #929ba8;
+  --color-success: #639782;
+  --color-warning: #c59453;
+  --color-danger: #c26767;
+  --radius-small: 10px;
+  --radius-card: 15px;
+  --shadow-card: 0 1px 1px rgba(255,255,255,.9), 0 10px 25px rgba(64,78,99,.1), inset 0 1px 0 rgba(255,255,255,.92), inset 0 -1px 0 rgba(111,126,149,.06);
+  --shadow-card-hover: 0 2px 1px rgba(255,255,255,.95), 0 17px 34px rgba(64,78,99,.15), inset 0 1px 0 #fff, inset 0 -1px 0 rgba(111,126,149,.05);
   --sidebar-width: 230px;
   --header-height: 64px;
   --content-width: 1400px;

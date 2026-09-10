@@ -75,6 +75,12 @@ const iconPaths = {
       <rect x="14" y="14" width="7" height="7" rx="1.5" />
     </>
   ),
+  palette: (
+    <>
+      <path d="M12 3a9 9 0 1 0 0 18h1.2a1.8 1.8 0 0 0 1.1-3.2l-.5-.4a1.5 1.5 0 0 1 .9-2.7H17a4 4 0 0 0 4-4C21 6.5 17 3 12 3Z" />
+      <path d="M7.5 10h.01M9.5 6.8h.01M14 6.5h.01M17 9h.01" />
+    </>
+  ),
 }
 
 function SidebarIcon({ name }) {

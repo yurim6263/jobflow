@@ -21,6 +21,7 @@ import LoginPage from './pages/LoginPage.jsx'
 import MyPage from './pages/MyPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import SignupPage from './pages/SignupPage.jsx'
+import StyleComparisonPage from './pages/StyleComparisonPage.jsx'
 import TodosPage from './pages/TodosPage.jsx'
 import UiGuidePage from './pages/UiGuidePage.jsx'
 
@@ -46,6 +47,7 @@ function App() {
         <Route path="/analytics" element={<ProtectedRoute><AnalyticsPage /></ProtectedRoute>} />
         <Route path="/mypage" element={<ProtectedRoute><MyPage /></ProtectedRoute>} />
         <Route path="/ui-guide" element={<ProtectedRoute><UiGuidePage /></ProtectedRoute>} />
+        <Route path="/style-comparison" element={<ProtectedRoute><StyleComparisonPage /></ProtectedRoute>} />
         <Route path="/404" element={<NotFoundPage />} />
         <Route path="*" element={<Navigate to="/404" replace />} />
       </Route>

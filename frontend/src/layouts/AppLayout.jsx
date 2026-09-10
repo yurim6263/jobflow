@@ -23,6 +23,7 @@ function defaultPageTitle(pathname) {
   if (pathname === '/analytics') return '지원 분석'
   if (pathname === '/mypage') return '마이페이지'
   if (pathname === '/ui-guide') return '공통 UI'
+  if (pathname === '/style-comparison') return '스타일 비교'
   if (pathname === '/login') return '로그인'
   if (pathname === '/signup') return '회원가입'
   return 'JobFlow'
@@ -117,6 +118,8 @@ function AppLayout() {
           <div className="nav-group">
             <span className="nav-section-title">인사이트</span>
             <NavLink to="/analytics" title="지원 분석"><SidebarIcon name="analytics" /><span>지원 분석</span></NavLink>
+            <NavLink to="/style-comparison" title="스타일 비교"><SidebarIcon name="palette" /><span>스타일 비교</span></NavLink>
+            <NavLink to="/ui-guide" title="공통 UI"><SidebarIcon name="components" /><span>공통 UI</span></NavLink>
           </div>
           </nav>
           {!loading && user && <div className="sidebar-mobile-account"><span>{accountLabel}</span><NavLink className="button button--secondary" to="/mypage" onClick={() => setSidebarCollapsed(true)}>마이페이지</NavLink><Button variant="secondary" onClick={handleSignOut}>로그아웃</Button></div>}

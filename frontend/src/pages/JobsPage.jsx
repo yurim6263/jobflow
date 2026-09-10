@@ -7,6 +7,7 @@ import Button from '../components/ui/Button.jsx'
 import Card from '../components/ui/Card.jsx'
 import Input from '../components/ui/Input.jsx'
 import Modal from '../components/ui/Modal.jsx'
+import Select from '../components/ui/Select.jsx'
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/PageState.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { usePageHeader } from '../contexts/PageHeaderContext.jsx'
@@ -26,8 +27,8 @@ const initialForm = {
   is_favorite: false, application_status: 'interested',
 }
 
-function SelectField({ id, label, children, ...props }) {
-  return <label className="field" htmlFor={id}><span className="field__label">{label}</span><select id={id} className="input select" {...props}>{children}</select></label>
+function SelectField({ id, label, options, value, onChange, name }) {
+  return <Select id={id} label={label} options={options} value={value} name={name} onChange={onChange} />
 }
 
 function JobsPage() {
@@ -132,21 +133,16 @@ function JobsPage() {
   }
 
   return (
-    <section>
+    <section className="jobs-page">
       <Card className="jobs-toolbar">
         <form className="jobs-search" onSubmit={handleSearch}>
           <input className="input" type="search" placeholder="회사명 또는 직무명 검색" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} />
           <Button type="submit" variant="secondary">검색</Button>
         </form>
         <div className="jobs-filters">
-          <select className="input select" aria-label="지원 상태 필터" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-            <option value="">전체 상태</option>{statusOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
+          <Select ariaLabel="지원 상태 필터" options={[{ value: '', label: '전체 상태' }, ...statusOptions.map(([value, label]) => ({ value, label }))]} value={statusFilter} onChange={setStatusFilter} placeholder="전체 상태" />
           <label className="checkbox-field"><input type="checkbox" checked={favoriteOnly} onChange={(event) => setFavoriteOnly(event.target.checked)} /> 즐겨찾기만</label>
-          <select className="input select" aria-label="정렬" value={sortOption} onChange={(event) => setSortOption(event.target.value)}>
-            <option value="created_at:desc">최근 등록순</option><option value="created_at:asc">오래된 등록순</option>
-            <option value="deadline:asc">마감일 빠른순</option><option value="deadline:desc">마감일 늦은순</option><option value="company_name:asc">회사명순</option>
-          </select>
+          <Select ariaLabel="정렬" options={[{ value: 'created_at:desc', label: '최근 등록순' }, { value: 'created_at:asc', label: '오래된 등록순' }, { value: 'deadline:asc', label: '마감일 빠른순' }, { value: 'deadline:desc', label: '마감일 늦은순' }, { value: 'company_name:asc', label: '회사명순' }]} value={sortOption} onChange={setSortOption} />
         </div>
       </Card>
 
@@ -178,15 +174,15 @@ function JobsPage() {
             <Input id="job-company" name="company_name" label="회사명 *" value={form.company_name} onChange={updateForm} required />
             <Input id="job-position" name="position" label="직무명 *" value={form.position} onChange={updateForm} required />
             <Input id="job-location" name="location" label="지역" value={form.location} onChange={updateForm} />
-            <SelectField id="job-employment" name="employment_type" label="고용 형태" value={form.employment_type} onChange={updateForm}><option value="">선택 안 함</option><option value="정규직">정규직</option><option value="계약직">계약직</option><option value="인턴">인턴</option><option value="프리랜서">프리랜서</option><option value="파견직">파견직</option><option value="기타">기타</option></SelectField>
-            <SelectField id="job-experience" name="experience_level" label="경력 수준" value={form.experience_level} onChange={updateForm}><option value="">선택 안 함</option><option value="신입">신입</option><option value="경력">경력</option><option value="경력 무관">경력 무관</option></SelectField>
+            <SelectField id="job-employment" name="employment_type" label="고용 형태" value={form.employment_type} onChange={(value)=>setForm((current)=>({...current,employment_type:value}))} options={['','정규직','계약직','인턴','프리랜서','파견직','기타'].map((value)=>({value,label:value||'선택 안 함'}))} />
+            <SelectField id="job-experience" name="experience_level" label="경력 수준" value={form.experience_level} onChange={(value)=>setForm((current)=>({...current,experience_level:value}))} options={['','신입','경력','경력 무관'].map((value)=>({value,label:value||'선택 안 함'}))} />
             <Input id="job-deadline" name="deadline" label="마감일" type="date" value={form.deadline} onChange={updateForm} />
           </div>
           <Input id="job-required-skills" name="required_skills" label="필수 기술" placeholder="React, Python처럼 쉼표로 구분" value={form.required_skills} onChange={updateForm} />
           <Input id="job-preferred-skills" name="preferred_skills" label="우대 기술" placeholder="AWS, Docker처럼 쉼표로 구분" value={form.preferred_skills} onChange={updateForm} />
           <Input id="job-source-url" name="source_url" label="공고 원문 URL" type="url" placeholder="https://example.com/job" value={form.source_url} onChange={updateForm} />
           <label className="field" htmlFor="job-description"><span className="field__label">공고 설명</span><textarea id="job-description" className="input textarea" name="description" rows="4" value={form.description} onChange={updateForm} /></label>
-          <div className="form-grid form-grid--two form-grid--end"><SelectField id="job-status" name="application_status" label="지원 상태" value={form.application_status} onChange={updateForm}>{statusOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</SelectField><label className="checkbox-field checkbox-field--form"><input name="is_favorite" type="checkbox" checked={form.is_favorite} onChange={updateForm} /> 즐겨찾기에 추가</label></div>
+          <div className="form-grid form-grid--two form-grid--end"><SelectField id="job-status" name="application_status" label="지원 상태" value={form.application_status} onChange={(value)=>setForm((current)=>({...current,application_status:value}))} options={statusOptions.map(([value,label])=>({value,label}))} /><label className="checkbox-field checkbox-field--form"><input name="is_favorite" type="checkbox" checked={form.is_favorite} onChange={updateForm} /> 즐겨찾기에 추가</label></div>
           {formError && <p className="form-error" role="alert">{formError}</p>}
           <div className="modal-actions"><Button type="button" variant="secondary" disabled={submitting} onClick={() => setIsModalOpen(false)}>취소</Button><Button type="submit" disabled={submitting}>{submitting ? '등록 중...' : '등록'}</Button></div>
         </form>

@@ -7,6 +7,7 @@ import Button from "../components/ui/Button.jsx";
 import Card from "../components/ui/Card.jsx";
 import Input from "../components/ui/Input.jsx";
 import Modal from "../components/ui/Modal.jsx";
+import Select from "../components/ui/Select.jsx";
 import {
   EmptyState,
   ErrorState,
@@ -105,21 +106,7 @@ function PositionFields({ value, onChange, prefix = "" }) {
         value={value.location}
         onChange={change}
       />
-      <label className="field">
-        <span className="field__label">고용 형태</span>
-        <select
-          name="employment_type"
-          className="input select"
-          value={value.employment_type}
-          onChange={change}
-        >
-          {employmentTypes.map((item) => (
-            <option value={item} key={item || "empty"}>
-              {item || "선택 안 함"}
-            </option>
-          ))}
-        </select>
-      </label>
+      <Select name="employment_type" label="고용 형태" options={employmentTypes.map((item)=>({value:item,label:item||"선택 안 함"}))} value={value.employment_type} onChange={(nextValue)=>onChange({...value,employment_type:nextValue})}/>
       <Input
         name="experience_level"
         label="경력 조건"
@@ -403,18 +390,7 @@ function JobInboxPage() {
           <Button variant="secondary">검색</Button>
         </form>
         <div className="jobs-filters">
-          <select
-            className="input select"
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-          >
-            <option value="">전체 상태</option>
-            {Object.entries(statusLabels).map(([v, l]) => (
-              <option value={v} key={v}>
-                {l}
-              </option>
-            ))}
-          </select>
+          <Select options={[{value:"",label:"전체 상태"},...Object.entries(statusLabels).map(([value,label])=>({value,label}))]} value={status} onChange={setStatus} placeholder="전체 상태"/>
         </div>
       </Card>
       <div className="inbox-actions">

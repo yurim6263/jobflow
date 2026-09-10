@@ -3,6 +3,7 @@ import Badge from '../components/ui/Badge.jsx'
 import Button from '../components/ui/Button.jsx'
 import Card from '../components/ui/Card.jsx'
 import Modal from '../components/ui/Modal.jsx'
+import Select from '../components/ui/Select.jsx'
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/PageState.jsx'
 import { TodoFormModal, TodoGroupCard, dueLabel, emptyTodoForm, priorityMeta, toLocalDateTime } from '../components/todos/TodoWidgets.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
@@ -151,14 +152,14 @@ function TodosPage() {
   }
 
   return (
-    <section>
+    <section className="todos-page">
       <div className="todo-display-heading">
         <div><h1>할 일</h1><p>목록으로 일정을 관리하거나 회사·직무별 준비도를 확인하세요.</p></div>
         <div className="segmented-control" aria-label="할 일 보기 방식"><button type="button" className={displayMode === 'list' ? 'active' : ''} onClick={() => changeDisplayMode('list')}>목록 보기</button><button type="button" className={displayMode === 'grouped' ? 'active' : ''} onClick={() => changeDisplayMode('grouped')}>회사·직무별 보기</button></div>
       </div>
       {displayMode === 'list' && <Card className="jobs-toolbar">
         <form className="jobs-search" onSubmit={(event) => { event.preventDefault(); setSearch(searchInput.trim()) }}><input className="input" type="search" placeholder="할 일 제목 검색" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} /><Button variant="secondary" type="submit">검색</Button></form>
-        <div className="todo-filter-row"><div className="segmented-control">{[['all','전체'],['active','미완료'],['today','오늘'],['upcoming','예정'],['overdue','기한 지남'],['completed','완료']].map(([value,label]) => <button type="button" className={view === value ? 'active' : ''} key={value} onClick={() => setView(value)}>{label}</button>)}</div><select className="input select" value={priority} onChange={(event) => setPriority(event.target.value)} aria-label="우선순위"><option value="">전체 우선순위</option><option value="high">높음</option><option value="medium">보통</option><option value="low">낮음</option></select></div>
+        <div className="todo-filter-row"><div className="segmented-control">{[['all','전체'],['active','미완료'],['today','오늘'],['upcoming','예정'],['overdue','기한 지남'],['completed','완료']].map(([value,label]) => <button type="button" className={view === value ? 'active' : ''} key={value} onClick={() => setView(value)}>{label}</button>)}</div><Select options={[{value:'',label:'전체 우선순위'},{value:'high',label:'높음'},{value:'medium',label:'보통'},{value:'low',label:'낮음'}]} value={priority} onChange={setPriority} placeholder="전체 우선순위"/></div>
       </Card>}
       <div className="list-heading"><span>{displayMode === 'grouped' ? `${groups.length}개 회사·직무 · 총 ${total}개 할 일` : `총 ${total}개의 할 일`}</span>{displayMode === 'list' && <Button onClick={() => openCreate()}>+ 할 일 등록</Button>}</div>
       {actionError && <p className="form-error jobs-action-error">{actionError}</p>}
