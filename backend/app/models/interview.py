@@ -82,3 +82,12 @@ class InterviewQuestionUpdate(BaseModel):
 
 class InterviewQuestionOrder(BaseModel):
     question_ids: list[UUID] = Field(max_length=200)
+
+
+class InterviewMockRequest(BaseModel):
+    document_id: UUID
+    question_count: int = Field(default=7, ge=5, le=12)
+
+
+class InterviewFeedbackRequest(BaseModel):
+    document_id: UUID | None = None

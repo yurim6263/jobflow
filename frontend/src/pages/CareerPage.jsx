@@ -1,6 +1,7 @@
 // 희망 직무와 경력·프로젝트·학력·자격증·수상·기술 정보를 한곳에서 관리합니다.
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Badge from '../components/ui/Badge.jsx'
 import Button from '../components/ui/Button.jsx'
 import Card from '../components/ui/Card.jsx'
@@ -14,6 +15,7 @@ import { ErrorState, LoadingState } from '../components/ui/PageState.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { usePageHeader } from '../contexts/PageHeaderContext.jsx'
 import { createCareerEntry, deleteCareerEntry, getCareer, saveCareerProfile, updateCareerEntry } from '../services/api.js'
+import { queryKeys } from '../services/queryClient.js'
 import { supabase } from '../services/supabase.js'
 import { downloadStorageFile } from '../utils/downloadStorageFile.js'
 
@@ -77,7 +79,8 @@ function dateRange(item) {
 
 function CareerPage() {
   const { session, user } = useAuth(); const token = session?.access_token
-  const [data, setData] = useState(initialData); const [loading, setLoading] = useState(true); const [error, setError] = useState('')
+  const [actionError, setActionError] = useState('')
+  const profileInitializedRef = useRef(false)
   const emptyProfile = { full_name: '', birth_date: '', phone: '', email: '', address: '', address_detail: '', target_role: '', github_url: '', linkedin_url: '', portfolio_url: '', photo_storage_path: null, photo_file_name: null, photo_mime_type: null }
   const [profile, setProfile] = useState(emptyProfile); const [profileSaving, setProfileSaving] = useState(false)
   const [photoUrl, setPhotoUrl] = useState(''); const [photoBusy, setPhotoBusy] = useState(false)
@@ -85,15 +88,21 @@ function CareerPage() {
   const [pdfOpen, setPdfOpen] = useState(false)
   usePageHeader('경력 관리')
 
-  const load = useCallback(async () => {
-    if (!token) return
-    setLoading(true); setError('')
-    try {
-      const result = await getCareer(token); setData(result)
-      setProfile({ ...emptyProfile, email: user?.email || '', ...(result.profile || {}) })
-    } catch (e) { setError(e.message) } finally { setLoading(false) }
-  }, [token, user?.email])
-  useEffect(() => { load() }, [load])
+  const careerQuery = useQuery({ queryKey: queryKeys.career(user?.id), queryFn: () => getCareer(token), enabled: Boolean(token && user?.id) })
+  const data = careerQuery.data ?? initialData
+  const loading = careerQuery.isPending
+  const error = actionError || careerQuery.error?.message || ''
+  useEffect(() => { profileInitializedRef.current = false }, [user?.id])
+  useEffect(() => {
+    if (careerQuery.data && !profileInitializedRef.current) {
+      setProfile({ ...emptyProfile, email: user?.email || '', ...(careerQuery.data.profile || {}) })
+      profileInitializedRef.current = true
+    }
+  }, [careerQuery.data, user?.email])
+  async function refreshCareer() {
+    const result = await careerQuery.refetch()
+    if (result.data) setProfile({ ...emptyProfile, email: user?.email || '', ...(result.data.profile || {}) })
+  }
   useEffect(() => {
     if (!profile.photo_storage_path) { setPhotoUrl(''); return }
     supabase.storage.from('career-files').createSignedUrl(profile.photo_storage_path, 3600).then(({ data }) => setPhotoUrl(data?.signedUrl || ''))
@@ -101,32 +110,32 @@ function CareerPage() {
 
   const skillNames = useMemo(() => new Set(data.skills.map((skill) => skill.name.toLowerCase())), [data.skills])
   async function submitProfile(event) {
-    event.preventDefault(); setProfileSaving(true); setError('')
-    try { await saveCareerProfile(token, Object.fromEntries(Object.entries(profile).map(([key, value]) => [key, typeof value === 'string' ? value.trim() || null : value]))); await load() }
-    catch (e) { setError(e.message) } finally { setProfileSaving(false) }
+    event.preventDefault(); setProfileSaving(true); setActionError('')
+    try { await saveCareerProfile(token, Object.fromEntries(Object.entries(profile).map(([key, value]) => [key, typeof value === 'string' ? value.trim() || null : value]))); await refreshCareer() }
+    catch (e) { setActionError(e.message) } finally { setProfileSaving(false) }
   }
   async function uploadPhoto(file) {
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { setError('사진은 JPG, PNG, WebP 파일만 사용할 수 있습니다.'); return }
-    if (file.size > 5 * 1024 * 1024) { setError('사진 크기는 5MB 이하여야 합니다.'); return }
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { setActionError('사진은 JPG, PNG, WebP 파일만 사용할 수 있습니다.'); return }
+    if (file.size > 5 * 1024 * 1024) { setActionError('사진 크기는 5MB 이하여야 합니다.'); return }
     const path = `${user.id}/profile/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`
-    setPhotoBusy(true); setError('')
+    setPhotoBusy(true); setActionError('')
     try {
       const oldPath = profile.photo_storage_path
       const { error: uploadError } = await supabase.storage.from('career-files').upload(path, file)
       if (uploadError) throw uploadError
       await saveCareerProfile(token, { ...profile, photo_storage_path: path, photo_file_name: file.name, photo_mime_type: file.type })
       if (oldPath) await supabase.storage.from('career-files').remove([oldPath])
-      await load()
-    } catch (e) { await supabase.storage.from('career-files').remove([path]); setError(e.message) } finally { setPhotoBusy(false) }
+      await refreshCareer()
+    } catch (e) { await supabase.storage.from('career-files').remove([path]); setActionError(e.message) } finally { setPhotoBusy(false) }
   }
   async function downloadPhoto() {
     try { await downloadStorageFile(supabase, 'career-files', profile.photo_storage_path, profile.photo_file_name || 'profile-photo') }
-    catch (e) { setError(e.message || '사진 다운로드에 실패했습니다.') }
+    catch (e) { setActionError(e.message || '사진 다운로드에 실패했습니다.') }
   }
   async function deletePhoto() {
     setPhotoBusy(true)
-    try { const path = profile.photo_storage_path; await saveCareerProfile(token, { ...profile, photo_storage_path: null, photo_file_name: null, photo_mime_type: null }); if (path) await supabase.storage.from('career-files').remove([path]); await load() }
-    catch (e) { setError(e.message) } finally { setPhotoBusy(false) }
+    try { const path = profile.photo_storage_path; await saveCareerProfile(token, { ...profile, photo_storage_path: null, photo_file_name: null, photo_mime_type: null }); if (path) await supabase.storage.from('career-files').remove([path]); await refreshCareer() }
+    catch (e) { setActionError(e.message) } finally { setPhotoBusy(false) }
   }
   function openEditor(section, item = null) {
     const values = item ? { ...emptyFor(section), ...item, technologies: (item.technologies || []).join(', ') } : emptyFor(section)
@@ -147,17 +156,17 @@ function CareerPage() {
     event.preventDefault(); setSaving(true); setFormError('')
     const { section, item, values } = editor
     const body = {}; sections[section].fields.forEach(([name, , type]) => { let value = values[name]; if (type === 'tags') value = value.split(',').map((x) => x.trim()).filter(Boolean); else if (type === 'number') value = value === '' ? null : Number(value); else if (type !== 'checkbox' && value === '') value = null; body[name] = value })
-    try { if (item) await updateCareerEntry(token, section, item.id, body); else await createCareerEntry(token, section, body); setEditor(null); await load() }
+    try { if (item) await updateCareerEntry(token, section, item.id, body); else await createCareerEntry(token, section, body); setEditor(null); await refreshCareer() }
     catch (e) { setFormError(e.message) } finally { setSaving(false) }
   }
   async function confirmDelete() {
     setSaving(true); setFormError('')
-    try { await deleteCareerEntry(token, deleteTarget.section, deleteTarget.item.id); setDeleteTarget(null); await load() }
+    try { await deleteCareerEntry(token, deleteTarget.section, deleteTarget.item.id); setDeleteTarget(null); await refreshCareer() }
     catch (e) { setFormError(e.message) } finally { setSaving(false) }
   }
 
   if (loading) return <Card><LoadingState message="경력 정보를 불러오는 중입니다." /></Card>
-  if (error && !data.profile && !data.experiences.length) return <Card><ErrorState message={error} action={<Button onClick={load}>다시 시도</Button>} /></Card>
+  if (error && !data.profile && !data.experiences.length) return <Card><ErrorState message={error} action={<Button onClick={() => careerQuery.refetch()}>다시 시도</Button>} /></Card>
   return <section className="career-page">
     <div className="career-page__toolbar"><Button onClick={() => setPdfOpen(true)}>문서 만들기</Button></div>
     <Card title="기본 정보"><div className="career-profile-layout">
@@ -190,7 +199,7 @@ function CareerPage() {
           </div>
           <div className="career-item__actions"><Button variant="secondary" onClick={() => openEditor(key, item)}>수정</Button><Button variant="danger" onClick={() => setDeleteTarget({ section: key, item, title: config.titleOf(item) })}>삭제</Button></div>
         </div>
-        {(key === 'certifications' || key === 'awards' || key === 'activities') && <CareerFileManager token={token} userId={user.id} section={key} item={item} onChanged={load} />}
+        {(key === 'certifications' || key === 'awards' || key === 'activities') && <CareerFileManager token={token} userId={user.id} section={key} item={item} onChanged={refreshCareer} />}
       </article>)}</div>}
     </Card>)}
     <Modal isOpen={Boolean(editor)} title={editor ? `${sections[editor.section].title} ${editor.item ? '수정' : '추가'}` : ''} className="modal--wide" onClose={() => !saving && setEditor(null)}>{editor && <form className="job-form" onSubmit={submitEntry}><div className="form-grid form-grid--two">{sections[editor.section].fields.map(([name, label, type = 'text', required]) => type === 'textarea' ? <label className="field form-field--wide" key={name}><span className="field__label">{label}</span><textarea name={name} className="input textarea" value={editor.values[name] || ''} onChange={changeEditor} /></label> : type === 'checkbox' ? <label className="career-checkbox form-field--wide" key={name}><input name={name} type="checkbox" checked={Boolean(editor.values[name])} onChange={changeEditor} /> {label}</label> : type === 'proficiency' || type === 'educationStatus' || type === 'activityType' ? <Select key={name} name={name} label={label} options={Object.entries(type === 'proficiency' ? proficiencyLabels : type === 'educationStatus' ? educationStatusLabels : activityTypeLabels).map(([value, text]) => ({ value, label: text }))} value={editor.values[name]} onChange={(value) => changeEditorValue(name, value)} /> : type === 'duration' ? <label className="field" key={name}><span className="field__label">{label}</span><span className="month-stepper"><button type="button" onClick={() => adjustMonths(-1)} disabled={Number(editor.values[name] || 0) === 0} aria-label="사용 기간 1개월 줄이기">−</button><strong>{Number(editor.values[name] || 0)}</strong><button type="button" onClick={() => adjustMonths(1)} aria-label="사용 기간 1개월 늘리기">＋</button><span>개월</span></span></label> : <Input key={name} name={name} label={`${label}${required ? ' *' : ''}`} type={type === 'tags' ? 'text' : type} value={editor.values[name] ?? ''} onChange={changeEditor} required={required} disabled={name === 'end_date' && editor.values.is_current} />)}</div>{formError && <p className="form-error">{formError}</p>}<div className="modal-actions"><Button type="button" variant="secondary" onClick={() => setEditor(null)}>취소</Button><Button disabled={saving}>{saving ? '저장 중...' : '저장'}</Button></div></form>}</Modal>

@@ -24,13 +24,21 @@ def create_application(payload: ApplicationCreate, service: ApplicationsService 
     return service.create(payload)
 
 
+@router.post("/from-job/{job_id}", response_model=ApplicationResponse, status_code=status.HTTP_201_CREATED)
+def start_application_from_job(job_id: UUID, service: ApplicationsService = Depends(get_applications_service)) -> dict:
+    application = service.start_from_job(job_id)
+    if application is None:
+        raise HTTPException(status_code=404, detail="지원할 채용공고를 찾을 수 없습니다.")
+    return application
+
+
 @router.get("", response_model=ApplicationListResponse)
 def list_applications(
     service: ApplicationsService = Depends(get_applications_service),
     search: Annotated[str | None, Query(min_length=1, max_length=100)] = None,
     current_stage: ApplicationStage | None = None,
     result: ApplicationResult | None = None,
-    sort: Literal["created_at", "updated_at", "started_at", "applied_at", "company_name"] = "updated_at",
+    sort: Literal["priority", "deadline", "created_at", "updated_at", "started_at", "applied_at", "company_name"] = "priority",
     order: Literal["asc", "desc"] = "desc",
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,

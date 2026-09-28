@@ -96,6 +96,16 @@ class DocumentResponse(BaseModel):
 class DocumentDetailResponse(DocumentResponse):
     items: list[DocumentItemResponse] = Field(default_factory=list)
     attachments: list[AttachmentResponse] = Field(default_factory=list)
+    career_evidence: list[dict] = Field(default_factory=list)
+
+
+class DocumentCareerEvidenceItem(BaseModel):
+    section: Literal["experiences", "projects", "educations", "activities", "certifications", "awards", "skills"]
+    entry_id: UUID
+
+
+class DocumentCareerEvidenceUpdate(BaseModel):
+    items: list[DocumentCareerEvidenceItem] = Field(default_factory=list, max_length=100)
 
 
 class DocumentListResponse(BaseModel):

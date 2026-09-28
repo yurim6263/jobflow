@@ -118,7 +118,7 @@ class JobImportsService:
         response = self.client.table("job_import_positions").select("*").eq("id", str(position_id)).maybe_single().execute()
         position = response.data if response is not None else None
         if position is None: raise HTTPException(status_code=404, detail="모집 직무를 찾을 수 없습니다.")
-        parent_response = self.client.table("job_imports").select("source_url").eq("id", position["job_import_id"]).maybe_single().execute()
+        parent_response = self.client.table("job_imports").select("source_url,collected_at").eq("id", position["job_import_id"]).maybe_single().execute()
         parent = parent_response.data if parent_response is not None else None
         if parent is None: raise HTTPException(status_code=404, detail="수집 공고를 찾을 수 없습니다.")
         if position["status"] == "saved" and position.get("job_id"):

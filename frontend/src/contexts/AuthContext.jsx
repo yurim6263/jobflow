@@ -1,6 +1,7 @@
 // Supabase 로그인 세션과 프로필을 앱 전체에서 공유하고 인증 기능을 제공합니다.
 
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { queryClient } from '../services/queryClient.js'
 import { supabase } from '../services/supabase.js'
 
 const AuthContext = createContext(null)
@@ -9,19 +10,26 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
+  const activeUserIdRef = useRef(undefined)
 
   useEffect(() => {
     let mounted = true
-    supabase.auth.getSession().then(({ data }) => {
-      if (mounted) {
-        setSession(data.session)
-        setLoading(false)
+    const applySession = (nextSession) => {
+      const nextUserId = nextSession?.user?.id ?? null
+      if (activeUserIdRef.current !== undefined && activeUserIdRef.current !== nextUserId) {
+        queryClient.clear()
       }
+      activeUserIdRef.current = nextUserId
+      setSession(nextSession)
+      setLoading(false)
+    }
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (mounted) applySession(data.session)
     })
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession)
-      setLoading(false)
+      applySession(nextSession)
     })
 
     return () => {
@@ -74,7 +82,10 @@ export function AuthProvider({ children }) {
     profile,
     loading,
     refreshProfile,
-    signOut: () => supabase.auth.signOut(),
+    signOut: async () => {
+      queryClient.clear()
+      return supabase.auth.signOut()
+    },
   }), [session, profile, loading])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

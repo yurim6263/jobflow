@@ -27,6 +27,16 @@ class AnalyticsTests(unittest.TestCase):
             "todos": [{"id": "t1", "priority": "high", "due_at": "2026-09-05T10:00:00+09:00", "is_completed": False}],
             "jobs": [{"id": "j1", "deadline": "2026-09-10", "application_status": "interested"}],
             "documents": [{"id": "d1", "status": "writing"}],
+            "career_skills": [{"id": "s1", "proficiency": "practical"}],
+            "career_experiences": [{"id": "e1", "responsibilities": "API 개발", "achievements": "속도 개선"}],
+            "career_projects": [{"id": "p1", "role": "백엔드", "description": "서비스 개발", "achievements": "배포", "technologies": ["Python"]}],
+            "career_educations": [], "career_certifications": [], "career_activities": [], "career_awards": [],
+            "interview_questions": [{"id": "q1"}],
+            "stage_history": [
+                {"application_id": "a1", "stage": "applied", "result": "pending", "changed_at": "2026-08-03T00:00:00+09:00"},
+                {"application_id": "a1", "stage": "interview", "result": "pending", "changed_at": "2026-08-08T00:00:00+09:00"},
+                {"application_id": "a1", "stage": "completed", "result": "accepted", "changed_at": "2026-08-13T00:00:00+09:00"},
+            ],
         }
 
         result = build_analytics(data, start, end, now)
@@ -37,7 +47,15 @@ class AnalyticsTests(unittest.TestCase):
         self.assertEqual(result["summary"]["average_result_days"], 7.0)
         self.assertEqual(result["risks"]["overdue_todos"], 1)
         self.assertEqual(result["risks"]["closing_jobs"], 1)
+        self.assertEqual(
+            {item["key"]: item["count"] for item in result["status_distribution"]},
+            {"applied": 0, "screening": 0, "interview": 1, "pending": 0, "accepted": 1, "rejected": 1, "withdrawn": 0},
+        )
+        self.assertEqual(len(result["competencies"]), 6)
+        self.assertGreater(next(item["score"] for item in result["competencies"] if item["key"] == "skills"), 0)
         self.assertTrue(result["trend"])
+        self.assertTrue(result["recommendations"])
+        self.assertEqual(next(item for item in result["stage_timing"] if item["key"] == "applied")["average_days"], 5.0)
 
 
 class AnalyticsApiTests(unittest.TestCase):

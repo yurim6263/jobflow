@@ -1,7 +1,7 @@
 """공고 URL 분석과 수집함 API, 내부 주소 차단 및 로그인 보호를 검사합니다."""
 
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from uuid import UUID
 
 from bs4 import BeautifulSoup
@@ -54,6 +54,105 @@ class JobUrlAnalyzerTests(unittest.TestCase):
             "49748939",
         )
         self.assertIsNone(JobImageOcrAnalyzer._jobkorea_id("https://eviljobkorea.co.kr/Recruit/GI_Read/49748939"))
+
+    def test_posco_id_and_detail_image_are_extracted_safely(self):
+        url = "https://recruit.posco.com/h22a01-front/H22A1001.html?id=695003"
+        self.assertEqual(JobImageOcrAnalyzer._posco_id(url), "695003")
+        self.assertIsNone(JobImageOcrAnalyzer._posco_id("https://recruit.posco.com.evil.test/page?id=695003"))
+        payload = {
+            "COMPANY_NAME": "포스코",
+            "ACTIVE_DATE": "2026-09-01(화) 10:00 ~ 2026-09-16(수) 15:01",
+            "DOC_CONT": '<p><img src="https://recruit.posco.com/posting.jpeg"></p>',
+            "HR_AFTC_MRG_ADOP_NTIC_SUJX": "2026년 하반기 신입사원 채용",
+            "HR_AFTC_MRG_ADOP_CLTA_TP_TP_NM": "신입사원",
+        }
+        analyzer = JobImageOcrAnalyzer()
+        with patch.object(analyzer, "_get_json", return_value=payload):
+            metadata, image_url = analyzer._find_posco_detail_image(url)
+        self.assertEqual(image_url, "https://recruit.posco.com/posting.jpeg")
+        self.assertEqual(metadata["company_name"], "포스코")
+        self.assertEqual(metadata["posting_id"], "695003")
+
+    def test_posco_official_metadata_replaces_dynamic_page_shell(self):
+        analyzer = JobUrlAnalyzer()
+        image_result = {
+            "image_type": True,
+            "image_urls": ["https://recruit.posco.com/posting.jpeg"],
+            "position_details": [{"position": "잘못 인식된 OCR 직무"}],
+            "source_metadata": {
+                "provider": "posco",
+                "posting_id": "695003",
+                "company_name": "포스코",
+                "title": "2026년 하반기 포스코 신입사원 채용",
+                "active_date": "2026-09-01(화) 10:00 ~ 2026-09-16(수) 15:01",
+                "recruitment_type": "신입사원",
+            },
+        }
+        with patch.object(analyzer, "_fetch", return_value=(
+            "https://recruit.posco.com/h22a01-front/H22A1001.html?id=695003",
+            "<html><head><title>채용</title></head><body>동적 페이지</body></html>",
+        )), patch("app.services.job_url_analyzer.JobImageOcrAnalyzer.analyze", return_value=image_result), patch(
+            "app.services.job_url_analyzer.JobImageAiAnalyzer.analyze", return_value=None
+        ):
+            result = analyzer.analyze("https://recruit.posco.com/h22a01-front/H22A1001.html?id=695003")
+        self.assertEqual(result["company_name"], "포스코")
+        self.assertEqual(result["position"], "2026년 하반기 포스코 신입사원 채용")
+        self.assertEqual(result["deadline"], "2026-09-16")
+        self.assertEqual(result["experience_level"], "신입")
+        self.assertNotEqual(result["position"], "잘못 인식된 OCR 직무")
+
+    def test_ai_image_positions_take_priority_over_ocr_rows(self):
+        analyzer = JobUrlAnalyzer()
+        image_result = {
+            "image_type": True,
+            "image_urls": ["https://file1.jobkorea.co.kr/posting.png"],
+            "ocr_text": "직무 안전 R&D",
+            "position_details": [],
+        }
+        ai_result = {
+            "company_name": "포스코퓨처엠",
+            "deadline": "2026-09-14",
+            "common_requirements": "공통 지원 자격",
+            "warnings": [],
+            "positions": [{
+                "position": "안전 (경력)", "experience_level": "경력", "location": "포항",
+                "employment_type": "정규직", "description": "안전관리", "required_skills": ["산업안전기사"],
+                "preferred_skills": [], "confidence": 0.95, "evidence": "안전 (경력)",
+            }],
+        }
+        html = '''<script type="application/ld+json">{
+          "@type":"JobPosting", "title":"통합 채용", "hiringOrganization":{"name":"포스코퓨처엠"},
+          "validThrough":"2026-09-14"
+        }</script>'''
+        with patch.object(analyzer, "_fetch", return_value=("https://www.jobkorea.co.kr/Recruit/GI_Read/1", html)), patch(
+            "app.services.job_url_analyzer.JobImageOcrAnalyzer.analyze", return_value=image_result
+        ), patch("app.services.job_url_analyzer.JobImageAiAnalyzer.analyze", return_value=ai_result):
+            result = analyzer.analyze("https://www.jobkorea.co.kr/Recruit/GI_Read/1")
+        self.assertEqual([item["position"] for item in result["positions"]], ["안전 (경력)"])
+        self.assertEqual(result["positions"][0]["required_skills"], ["산업안전기사"])
+        self.assertTrue(result["raw_data"]["ai_analysis_used"])
+
+    def test_incomplete_ai_rows_fall_back_to_ocr_positions(self):
+        analyzer = JobUrlAnalyzer()
+        image_result = {
+            "image_type": True, "image_urls": ["https://file1.jobkorea.co.kr/posting.png"], "ocr_text": "",
+            "position_details": [
+                {"position": "안전 (경력)", "location": "포항"},
+                {"position": "안전 (신입/경력)", "location": "광양"},
+            ],
+        }
+        ai_result = {
+            "positions": [{"position": "안전", "confidence": 0.9, "evidence": "안전"}],
+            "company_name": "회사", "deadline": None, "common_requirements": None, "warnings": [],
+        }
+        html = '<script type="application/ld+json">{"@type":"JobPosting","title":"통합 채용","hiringOrganization":{"name":"회사"}}</script>'
+        with patch.object(analyzer, "_fetch", return_value=("https://www.jobkorea.co.kr/Recruit/GI_Read/1", html)), patch(
+            "app.services.job_url_analyzer.JobImageOcrAnalyzer.analyze", return_value=image_result
+        ), patch("app.services.job_url_analyzer.JobImageAiAnalyzer.analyze", return_value=ai_result):
+            result = analyzer.analyze("https://www.jobkorea.co.kr/Recruit/GI_Read/1")
+        self.assertEqual([item["position"] for item in result["positions"]], ["안전 (경력)", "안전 (신입/경력)"])
+        self.assertFalse(result["raw_data"]["ai_analysis_used"])
+        self.assertIn("2개 모집 행 중 1개", result["raw_data"]["ai_analysis_rejected_reason"])
 
     def test_ocr_position_candidates_use_first_table_column(self):
         lines = [
@@ -109,6 +208,35 @@ class JobUrlAnalyzerTests(unittest.TestCase):
         self.assertIn("\uc2e0\uaddc \uac70\ub798\ucc98", details[0]["description"])
         self.assertIn("\ud1b5\ud574 \ub9e4\ucd9c \uc131\uc7a5", details[0]["description"])
         self.assertNotIn("\ud574\uc678 \uc2dc\uc7a5", details[0]["description"])
+
+    def test_four_column_job_table_is_split_into_roles(self):
+        lines = [
+            {"text": "직무", "box": [75, 100, 130, 125], "score": 1.0},
+            {"text": "수행 업무", "box": [270, 100, 360, 125], "score": 1.0},
+            {"text": "필수 자격", "box": [560, 100, 650, 125], "score": 1.0},
+            {"text": "근무지", "box": [840, 100, 900, 125], "score": 1.0},
+            {"text": "안전", "box": [80, 170, 125, 195], "score": 1.0},
+            {"text": "(경력)", "box": [72, 198, 132, 223], "score": 1.0},
+            {"text": "안전관리", "box": [220, 175, 310, 200], "score": 1.0},
+            {"text": "산업안전기사", "box": [520, 175, 650, 200], "score": 1.0},
+            {"text": "포항", "box": [845, 180, 890, 205], "score": 1.0},
+            {"text": "R&D", "box": [78, 360, 128, 385], "score": 1.0},
+            {"text": "(양극재,", "box": [62, 388, 140, 413], "score": 1.0},
+            {"text": "신입/경력)", "box": [58, 416, 145, 441], "score": 1.0},
+            {"text": "양극소재 개발", "box": [215, 370, 350, 395], "score": 1.0},
+            {"text": "석사 이상", "box": [535, 370, 620, 395], "score": 1.0},
+            {"text": "세종", "box": [845, 380, 890, 405], "score": 1.0},
+            {"text": "유의사항", "box": [60, 550, 145, 580], "score": 1.0},
+        ]
+        details = JobImageOcrAnalyzer._four_column_positions(lines)
+        self.assertEqual(
+            [item["position"] for item in details],
+            ["안전 (경력)", "R&D (양극재, 신입/경력)"],
+        )
+        self.assertEqual(details[0]["location"], "포항")
+        self.assertIn("산업안전기사", details[0]["description"])
+        self.assertEqual(details[1]["location"], "세종")
+        self.assertEqual(JobImageOcrAnalyzer._join_location(["포항", "포항/", "광양"]), "포항/광양")
 
     def test_multiple_postings_and_full_time_are_handled(self):
         html = '''<script type="application/ld+json">{"@graph":[

@@ -1,11 +1,12 @@
 # FastAPI 백엔드가 시작되는 파일입니다.
 # 주소 연결과 접속 허용 범위를 설정합니다.
 
+import hashlib
 import logging
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from postgrest.exceptions import APIError
 
 from app.core.config import settings
@@ -32,7 +33,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["Content-Disposition"],
+    expose_headers=["Content-Disposition", "ETag"],
 )
 app.include_router(health_router)
 app.include_router(account_router)
@@ -46,6 +47,33 @@ app.include_router(documents_router)
 app.include_router(interviews_router)
 app.include_router(dashboard_router)
 app.include_router(job_imports_router)
+
+
+@app.middleware("http")
+async def add_private_cache_validation(request: Request, call_next):
+    """개인 GET 응답은 저장하되 ETag가 일치할 때 본문 전송을 생략합니다."""
+    response = await call_next(request)
+    content_type = response.headers.get("content-type", "")
+    if (
+        request.method != "GET"
+        or response.status_code != 200
+        or not request.headers.get("authorization")
+        or not content_type.startswith("application/json")
+    ):
+        if request.method != "GET":
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    chunks = []
+    async for chunk in response.body_iterator:
+        chunks.append(chunk.encode() if isinstance(chunk, str) else chunk)
+    body = b"".join(chunks)
+    etag = f'"{hashlib.sha256(body).hexdigest()[:24]}"'
+    headers = dict(response.headers)
+    headers.update({"ETag": etag, "Cache-Control": "private, max-age=0, must-revalidate", "Vary": "Authorization"})
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers={key: value for key, value in headers.items() if key.lower() not in ("content-length", "content-type")})
+    return Response(content=body, status_code=response.status_code, headers=headers, media_type=response.media_type, background=response.background)
 
 
 @app.exception_handler(APIError)

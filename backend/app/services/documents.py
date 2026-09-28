@@ -13,6 +13,15 @@ from app.core.supabase import get_user_supabase_client
 from app.models.document import AttachmentCreate, DocumentCreate, DocumentItemCreate, DocumentItemUpdate, DocumentUpdate
 
 ALLOWED_EXTENSIONS = {".pdf", ".hwp", ".hwpx", ".doc", ".docx", ".ppt", ".pptx"}
+EVIDENCE_TABLES = {
+    "experiences": ("career_experiences", "company_name,position"),
+    "projects": ("career_projects", "name,role"),
+    "educations": ("career_educations", "school_name,major"),
+    "activities": ("career_activities", "name,organizer"),
+    "certifications": ("career_certifications", "name,issuer"),
+    "awards": ("career_awards", "title,issuer"),
+    "skills": ("career_skills", "name,category"),
+}
 
 
 class DocumentsService:
@@ -25,17 +34,25 @@ class DocumentsService:
             if values.get(key) and self.client.table(table).select("id").eq("id", str(values[key])).maybe_single().execute().data is None:
                 raise HTTPException(status_code=404, detail=f"연결할 {label}을 찾을 수 없습니다.")
 
-    def list(self, search: str | None, document_type: str | None, status: str | None, limit: int, offset: int):
+    def list(self, search: str | None, document_type: str | None, status: str | None,
+             sort: str, order: str, limit: int, offset: int, application_id: UUID | None = None):
         query = self.client.table("documents").select("*,document_items(count)", count="exact")
         if search: query = query.ilike("title", f"%{search.replace('%', '')}%")
         if document_type: query = query.eq("document_type", document_type)
         if status: query = query.eq("status", status)
-        response = query.order("updated_at", desc=True).range(offset, offset + limit - 1).execute()
+        if application_id: query = query.eq("application_id", str(application_id))
+        work_needed = sort == "work_needed"
+        response = (query.order("updated_at", desc=True).execute() if work_needed else
+                    query.order(sort, desc=order == "desc").range(offset, offset + limit - 1).execute())
         items = []
         for row in response.data:
             counts = row.pop("document_items", [])
             row["item_count"] = counts[0].get("count", 0) if counts else 0
             items.append(row)
+        if work_needed:
+            status_rank = {"writing": 0, "draft": 1, "completed": 2}
+            items.sort(key=lambda item: status_rank.get(item.get("status"), 3))
+            items = items[offset:offset + limit]
         return items, response.count or 0
 
     def create(self, payload: DocumentCreate):
@@ -49,7 +66,29 @@ class DocumentsService:
         if document is None: return None
         items = self.client.table("document_items").select("*").eq("document_id", str(document_id)).order("sort_order").execute().data
         attachments = self.client.table("document_attachments").select("*").eq("document_id", str(document_id)).order("created_at", desc=True).execute().data
-        return document | {"item_count": len(items), "items": items, "attachments": attachments}
+        evidence = self.client.table("document_career_evidence").select("id,section,entry_id").eq(
+            "document_id", str(document_id)
+        ).order("created_at").execute().data
+        for link in evidence:
+            table, fields = EVIDENCE_TABLES[link["section"]]
+            entry = self.client.table(table).select(fields).eq("id", link["entry_id"]).maybe_single().execute().data
+            link["entry"] = entry
+        return document | {"item_count": len(items), "items": items, "attachments": attachments, "career_evidence": evidence}
+
+    def set_career_evidence(self, document_id: UUID, items: list[dict[str, Any]]):
+        if self.client.table("documents").select("id").eq("id", str(document_id)).maybe_single().execute().data is None:
+            return None
+        unique = {(item["section"], str(item["entry_id"])) for item in items}
+        rows = []
+        for section, entry_id in unique:
+            table, _ = EVIDENCE_TABLES[section]
+            if self.client.table(table).select("id").eq("id", entry_id).maybe_single().execute().data is None:
+                raise HTTPException(status_code=404, detail="연결할 경력 근거를 찾을 수 없습니다.")
+            rows.append({"user_id": self.user_id, "document_id": str(document_id), "section": section, "entry_id": entry_id})
+        self.client.table("document_career_evidence").delete().eq("document_id", str(document_id)).execute()
+        if rows:
+            self.client.table("document_career_evidence").insert(rows).execute()
+        return self.get(document_id)
 
     def update(self, document_id: UUID, payload: DocumentUpdate):
         values = payload.model_dump(mode="json", exclude_unset=True)

@@ -1,16 +1,19 @@
 // 채용공고의 상세정보를 확인하고 수정, 삭제, 즐겨찾기를 처리합니다.
 
-import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Badge from '../components/ui/Badge.jsx'
 import Button from '../components/ui/Button.jsx'
 import Card from '../components/ui/Card.jsx'
+import DeadlineBadge from '../components/ui/DeadlineBadge.jsx'
 import Input from '../components/ui/Input.jsx'
 import Modal from '../components/ui/Modal.jsx'
 import Select from '../components/ui/Select.jsx'
 import { ErrorState, LoadingState } from '../components/ui/PageState.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
-import { deleteJob, getJob, updateJob } from '../services/api.js'
+import { deleteJob, getJob, startApplicationFromJob, updateJob } from '../services/api.js'
+import { queryKeys } from '../services/queryClient.js'
 import { statusMeta, statusOptions } from './JobsPage.jsx'
 
 function SelectField({ id, label, options, value, onChange, disabled, name }) {
@@ -35,12 +38,14 @@ function formatDateTime(value) {
 
 function JobDetailPage() {
   const { jobId } = useParams()
-  const { session } = useAuth()
+  const [urlParams] = useSearchParams()
+  const applicationId = urlParams.get('application_id')
+  const backPath = applicationId ? `/applications/${applicationId}` : '/jobs'
+  const backLabel = applicationId ? '지원 관리' : '관심 공고 목록'
+  const { session, user } = useAuth()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const accessToken = session?.access_token
-  const [job, setJob] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
   const [actionError, setActionError] = useState('')
   const [savingQuick, setSavingQuick] = useState(false)
   const [isEditOpen, setIsEditOpen] = useState(false)
@@ -51,31 +56,35 @@ function JobDetailPage() {
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
 
-  const loadJob = useCallback(async () => {
-    if (!accessToken) return
-    setLoading(true)
-    setError('')
-    try {
-      setJob(await getJob(accessToken, jobId))
-    } catch (requestError) {
-      setError(requestError.message)
-    } finally {
-      setLoading(false)
-    }
-  }, [accessToken, jobId])
-
-  useEffect(() => { loadJob() }, [loadJob])
+  const jobQueryKey = queryKeys.job(user?.id, jobId)
+  const jobQuery = useQuery({
+    queryKey: jobQueryKey,
+    queryFn: () => getJob(accessToken, jobId),
+    enabled: Boolean(accessToken && user?.id && jobId),
+  })
+  const job = jobQuery.data
+  const loading = jobQuery.isPending
+  const error = jobQuery.error?.message || ''
 
   async function patchQuick(changes) {
     setSavingQuick(true)
     setActionError('')
     try {
-      setJob(await updateJob(accessToken, jobId, changes))
+      const updatedJob = await updateJob(accessToken, jobId, changes)
+      queryClient.setQueryData(jobQueryKey, updatedJob)
     } catch (requestError) {
       setActionError(requestError.message)
     } finally {
       setSavingQuick(false)
     }
+  }
+
+  async function startApplication() {
+    setSavingQuick(true); setActionError('')
+    try {
+      const application = await startApplicationFromJob(accessToken, jobId)
+      navigate(`/applications/${application.id}`)
+    } catch (requestError) { setActionError(requestError.message) } finally { setSavingQuick(false) }
   }
 
   function openEdit() {
@@ -109,7 +118,8 @@ function JobDetailPage() {
 
     setSavingEdit(true)
     try {
-      setJob(await updateJob(accessToken, jobId, payload))
+      const updatedJob = await updateJob(accessToken, jobId, payload)
+      queryClient.setQueryData(jobQueryKey, updatedJob)
       setIsEditOpen(false)
     } catch (requestError) {
       setEditError(requestError.message)
@@ -131,24 +141,26 @@ function JobDetailPage() {
   }
 
   if (loading) return <Card><LoadingState message="채용공고 상세 정보를 불러오는 중입니다." /></Card>
-  if (error || !job) return <Card><ErrorState message={error || '채용공고를 찾을 수 없습니다.'} action={<div className="ui-row"><Link className="button button--secondary" to="/jobs">목록으로</Link><Button onClick={loadJob}>다시 시도</Button></div>} /></Card>
+  if (error || !job) return <Card><ErrorState message={error || '채용공고를 찾을 수 없습니다.'} action={<div className="ui-row"><Link className="button button--secondary" to={backPath}>목록으로</Link><Button onClick={() => jobQuery.refetch()}>다시 시도</Button></div>} /></Card>
 
   const status = statusMeta[job.application_status] ?? statusMeta.interested
 
   return (
     <section className="job-detail-page">
-      <Link className="back-link" to="/jobs">← 관심 공고 목록</Link>
+      <Link className="back-link" to={backPath}>← {backLabel}</Link>
       <div className="detail-heading">
         <div><p className="detail-company">{job.company_name}</p><h1>{job.position}</h1><div className="detail-badges"><Badge tone={status.tone}>{status.label}</Badge>{job.employment_type && <Badge>{job.employment_type}</Badge>}{job.experience_level && <Badge>{job.experience_level}</Badge>}</div></div>
-        <div className="detail-actions"><Button variant="secondary" disabled={savingQuick} onClick={() => patchQuick({ is_favorite: !job.is_favorite })}>{job.is_favorite ? '★ 즐겨찾기 해제' : '☆ 즐겨찾기 추가'}</Button><Button variant="secondary" onClick={openEdit}>수정</Button><Button variant="danger" onClick={() => setIsDeleteOpen(true)}>삭제</Button></div>
+        <div className="detail-action-stack"><div className="detail-actions"><Button variant="secondary" disabled={savingQuick} onClick={() => patchQuick({ is_favorite: !job.is_favorite })}>{job.is_favorite ? '★ 즐겨찾기 해제' : '☆ 즐겨찾기 추가'}</Button><Button variant="secondary" onClick={openEdit}>수정</Button><Button variant="danger" onClick={() => setIsDeleteOpen(true)}>삭제</Button></div>{job.source_url && <a className="source-link source-link--heading" href={job.source_url} target="_blank" rel="noreferrer">원문 공고 열기 ↗</a>}</div>
       </div>
+
+      {!applicationId && <Card className="job-start-application"><div><strong>{job.application_status === 'interested' ? '이 공고에 지원하기로 결정했나요?' : '이 공고의 지원 준비가 연결되어 있습니다.'}</strong><span>지원 관리에서 문서·할 일·면접을 한 흐름으로 이어서 관리합니다.</span></div><Button disabled={savingQuick} onClick={startApplication}>{savingQuick ? '연결 중...' : job.application_status === 'interested' ? '지원 준비 시작' : '지원 관리 열기'}</Button></Card>}
 
       {actionError && <p className="form-error" role="alert">{actionError}</p>}
 
       <div className="detail-grid">
-        <Card title="지원 현황">
+        <Card title="공고 및 지원 상태">
           <SelectField id="detail-status" label="지원 상태" value={job.application_status} disabled={savingQuick} onChange={(value) => patchQuick({ application_status:value })} options={statusOptions.map(([value,label])=>({value,label}))}/>
-          <dl className="detail-list"><div><dt>지역</dt><dd>{job.location || '미정'}</dd></div><div><dt>마감일</dt><dd>{job.deadline || '미정'}</dd></div><div><dt>등록일</dt><dd>{formatDateTime(job.created_at)}</dd></div><div><dt>수정일</dt><dd>{formatDateTime(job.updated_at)}</dd></div></dl>
+          <dl className="detail-list"><div><dt>지역</dt><dd>{job.location || '미정'}</dd></div><div><dt>마감일</dt><dd><DeadlineBadge value={job.deadline} /></dd></div><div><dt>등록일</dt><dd>{formatDateTime(job.created_at)}</dd></div><div><dt>수정일</dt><dd>{formatDateTime(job.updated_at)}</dd></div></dl>
         </Card>
 
         <div className="detail-main-column">
@@ -157,7 +169,9 @@ function JobDetailPage() {
             <section className="skill-section"><h3>우대 기술</h3>{job.preferred_skills.length ? <div className="skill-tags skill-tags--preferred">{job.preferred_skills.map((skill) => <span key={skill}>{skill}</span>)}</div> : <p>등록된 우대 기술이 없습니다.</p>}</section>
           </Card>
           <Card title="공고 설명"><div className="job-description">{job.description || '등록된 설명이 없습니다.'}</div></Card>
-          {job.source_url && <Card title="공고 원문"><a className="source-link" href={job.source_url} target="_blank" rel="noreferrer">원문 공고 열기 ↗</a></Card>}
+          {job.source_image_url && <Card title="공고 원문 이미지">
+            {job.source_image_url && <details className="inbox-ocr-review inbox-source-image"><summary>원본 공고 이미지 보기</summary><a href={job.source_image_url} target="_blank" rel="noreferrer"><img src={job.source_image_url} alt="수집한 원본 채용공고" /></a></details>}
+          </Card>}
         </div>
       </div>
 

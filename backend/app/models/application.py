@@ -1,6 +1,6 @@
 """지원 기록 API의 입력값, 상태값, 응답 형태를 정의합니다."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -56,6 +56,55 @@ class ApplicationUpdate(BaseModel):
         return value.strip()
 
 
+class ApplicationWorkspaceSummary(BaseModel):
+    todos_total: int = 0
+    todos_completed: int = 0
+    documents_total: int = 0
+    documents_writing: int = 0
+    interviews_total: int = 0
+    next_interview_id: UUID | None = None
+    next_interview_at: datetime | None = None
+
+
+class ApplicationReadinessItem(BaseModel):
+    key: str
+    label: str
+    score: int
+    max_score: int
+    completed: bool
+
+
+class ApplicationReadiness(BaseModel):
+    score: int = 0
+    label: str
+    description: str
+    items: list[ApplicationReadinessItem] = Field(default_factory=list)
+
+
+class ApplicationNextAction(BaseModel):
+    kind: str
+    label: str
+    description: str
+    route: str | None = None
+    urgency: Literal["danger", "warning", "info", "success"] = "info"
+
+
+class ApplicationStageHistoryItem(BaseModel):
+    id: UUID
+    stage: ApplicationStage
+    result: ApplicationResult
+    changed_at: datetime
+
+
+class ReusableInterviewReflection(BaseModel):
+    interview_id: UUID
+    company_name: str
+    position: str
+    weaknesses: str | None = None
+    improvements: str | None = None
+    completed_at: datetime
+
+
 class ApplicationResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -72,6 +121,12 @@ class ApplicationResponse(BaseModel):
     notes: str | None
     created_at: datetime
     updated_at: datetime
+    job_deadline: date | None = None
+    workspace_summary: ApplicationWorkspaceSummary | None = None
+    readiness: ApplicationReadiness | None = None
+    next_action: ApplicationNextAction | None = None
+    stage_history: list[ApplicationStageHistoryItem] = Field(default_factory=list)
+    reusable_reflections: list[ReusableInterviewReflection] = Field(default_factory=list)
 
 
 class ApplicationListResponse(BaseModel):

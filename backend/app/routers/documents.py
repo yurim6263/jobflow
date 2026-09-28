@@ -1,6 +1,6 @@
 """문서, 문서 항목, 첨부파일을 관리하는 API 경로를 제공합니다."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -20,8 +20,11 @@ def get_documents_service(current_user: AuthenticatedUser = Depends(get_current_
 @router.get("", response_model=DocumentListResponse)
 def list_documents(service: DocumentsService = Depends(get_documents_service), search: str | None = None,
                    document_type: DocumentType | None = None, status: DocumentStatus | None = None,
+                   application_id: UUID | None = None,
+                   sort: Literal["work_needed", "updated_at", "title"] = "work_needed",
+                   order: Literal["asc", "desc"] = "desc",
                    limit: Annotated[int, Query(ge=1, le=100)] = 20, offset: Annotated[int, Query(ge=0)] = 0):
-    items, total = service.list(search.strip() if search else None, document_type, status, limit, offset)
+    items, total = service.list(search.strip() if search else None, document_type, status, sort, order, limit, offset, application_id)
     return DocumentListResponse(items=items, total=total, limit=limit, offset=offset)
 
 
@@ -40,6 +43,14 @@ def get_document(document_id: UUID, service: DocumentsService = Depends(get_docu
 @router.patch("/{document_id}", response_model=DocumentDetailResponse)
 def update_document(document_id: UUID, payload: DocumentUpdate, service: DocumentsService = Depends(get_documents_service)):
     result = service.update(document_id, payload)
+    if result is None: raise HTTPException(status_code=404, detail="문서를 찾을 수 없습니다.")
+    return result
+
+
+@router.put("/{document_id}/career-evidence", response_model=DocumentDetailResponse)
+def set_career_evidence(document_id: UUID, payload: DocumentCareerEvidenceUpdate,
+                        service: DocumentsService = Depends(get_documents_service)):
+    result = service.set_career_evidence(document_id, [item.model_dump(mode="json") for item in payload.items])
     if result is None: raise HTTPException(status_code=404, detail="문서를 찾을 수 없습니다.")
     return result
 

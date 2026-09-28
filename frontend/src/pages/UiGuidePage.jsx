@@ -1,4 +1,4 @@
-// 전체 화면 적용 전에 JobFlow 시그니처 디자인 시스템의 기본 요소를 검토합니다.
+// 현재 서비스에 적용된 JobFlow 디자인 시스템의 기준 요소를 확인합니다.
 import { useState } from 'react'
 import Badge from '../components/ui/Badge.jsx'
 import Button from '../components/ui/Button.jsx'
@@ -9,8 +9,8 @@ import Select from '../components/ui/Select.jsx'
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/PageState.jsx'
 
 const colors = [
-  ['Primary','#7C8FC4'],['Primary soft','#F0F3FA'],['Background','#F1F4F7'],['Surface','#FFFFFF'],
-  ['Text','#263141'],['Secondary','#647084'],['Success','#639782'],['Warning','#C59453'],['Danger','#C26767'],
+  ['Primary','#686FE7'],['Primary soft','#F0F1FF'],['Background','#F6F8FD'],['Surface','#FFFFFF'],
+  ['Text','#252A44'],['Secondary','#656B82'],['Success','#4FA487'],['Warning','#D39A43'],['Danger','#C45F68'],
 ]
 
 const applicationStages = ['지원 준비', '서류 심사', '면접', '최종 결과'].map((stage) => ({ value: stage, label: stage }))
@@ -23,7 +23,7 @@ function UiGuidePage() {
   const [stage,setStage] = useState('서류 심사')
 
   return <section className="signature-ui-guide">
-    <div className="signature-ui-guide__intro"><span>JOBFLOW DESIGN SYSTEM / DRAFT</span><h1>공통 UI</h1><p>09 시그니처 스타일을 전체 화면에 적용하기 전에 색상, 표면, 입력 요소와 반응 방식을 한곳에서 확인합니다.</p></div>
+    <div className="signature-ui-guide__intro"><span>JOBFLOW DESIGN SYSTEM</span><h1>공통 UI</h1><p>현재 서비스의 색상, 표면, 입력 요소와 상호작용 기준을 한곳에서 확인합니다.</p></div>
 
     <section className="signature-guide-section"><header><span>01</span><div><h2>Foundation</h2><p>색상과 글자, 모서리와 그림자의 기본 규칙</p></div></header>
       <div className="signature-guide-foundation"><Card title="Color palette" className="signature-guide-card"><div className="signature-color-grid">{colors.map(([name,color])=><div key={name}><i style={{background:color}}/><span>{name}</span><code>{color}</code></div>)}</div></Card><Card title="Typography" className="signature-guide-card signature-type-card"><h1>페이지 제목 28px</h1><h2>카드 제목 18px</h2><h3>영역 제목 15px</h3><p>본문은 정보를 편안하게 읽을 수 있는 14px을 사용합니다.</p><small>설명과 부가 정보는 12px · SECONDARY LABEL</small></Card><Card title="Surface & radius" className="signature-guide-card signature-surface-card"><div className="surface-sample surface-sample--base"><b>기본 카드</b><span>15px radius · soft shadow</span></div><div className="surface-sample surface-sample--raised"><b>상호작용 카드</b><span>hover 시 3px 상승</span></div><div className="surface-sample surface-sample--inset"><b>눌림 영역</b><span>버튼과 선택 제어에만 사용</span></div></Card></div>

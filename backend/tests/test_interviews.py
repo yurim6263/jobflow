@@ -34,9 +34,10 @@ class InterviewsApiTests(unittest.TestCase):
 
     def test_list_interviews(self):
         self.service.list.return_value = ([sample_interview()], 1)
-        response = self.client.get("/interviews?stage=practical&status=completed")
+        response = self.client.get(f"/interviews?stage=practical&status=completed&application_id={APPLICATION_ID}")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["total"], 1)
+        self.assertEqual(self.service.list.call_args.kwargs["application_id"], APPLICATION_ID)
 
     def test_create_interview(self):
         self.service.create.return_value = sample_interview()
@@ -60,6 +61,19 @@ class InterviewsApiTests(unittest.TestCase):
     def test_delete_missing_interview_returns_404(self):
         self.service.delete.return_value = False
         self.assertEqual(self.client.delete(f"/interviews/{INTERVIEW_ID}").status_code, 404)
+
+    def test_generate_ai_mock(self):
+        self.service.generate_mock.return_value = sample_interview()
+        document_id = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+        response = self.client.post(f"/interviews/{INTERVIEW_ID}/ai-mock", json={"document_id": document_id, "question_count": 7})
+        self.assertEqual(response.status_code, 200)
+        self.service.generate_mock.assert_called_once_with(INTERVIEW_ID, UUID(document_id), 7)
+
+    def test_generate_ai_feedback(self):
+        self.service.generate_feedback.return_value = sample_interview()
+        response = self.client.post(f"/interviews/{INTERVIEW_ID}/ai-feedback", json={})
+        self.assertEqual(response.status_code, 200)
+        self.service.generate_feedback.assert_called_once_with(INTERVIEW_ID, None)
 
 
 class InterviewsAuthenticationTests(unittest.TestCase):

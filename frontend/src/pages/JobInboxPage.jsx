@@ -1,13 +1,22 @@
 // 그룹 공고의 여러 계열사·직무를 검토하고 선택한 직무만 관심 공고로 옮기는 공고 수집함입니다.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Badge from "../components/ui/Badge.jsx";
 import Button from "../components/ui/Button.jsx";
 import Card from "../components/ui/Card.jsx";
-import Input from "../components/ui/Input.jsx";
 import Modal from "../components/ui/Modal.jsx";
 import Select from "../components/ui/Select.jsx";
+import {
+  EMPTY_JOB_POSITION,
+  JOB_IMPORT_STATUS_LABELS,
+  JOB_IMPORT_STATUS_TONES,
+  PositionFields,
+  SourceImageToggle,
+  toPositionForm,
+  toPositionPayload,
+} from "../components/job-inbox/JobImportFields.jsx";
 import {
   EmptyState,
   ErrorState,
@@ -25,133 +34,12 @@ import {
   saveJobImportsBatch,
   updateJobImportPosition,
 } from "../services/api.js";
-
-const statusLabels = {
-  new: "검토 전",
-  saved: "관심 공고 저장 완료",
-};
-const statusTones = { new: "info", saved: "success" };
-const employmentTypes = [
-  "",
-  "정규직",
-  "계약직",
-  "인턴",
-  "프리랜서",
-  "파견직",
-  "기타",
-];
-const emptyPosition = {
-  company_name: "",
-  position: "",
-  location: "",
-  employment_type: "",
-  experience_level: "",
-  description: "",
-  required_skills: "",
-  preferred_skills: "",
-  deadline: "",
-};
-
-function positionForm(item = {}) {
-  return {
-    ...emptyPosition,
-    ...item,
-    required_skills: (item.required_skills || []).join(", "),
-    preferred_skills: (item.preferred_skills || []).join(", "),
-  };
-}
-function positionPayload(item, sortOrder = 0) {
-  return {
-    company_name: item.company_name.trim(),
-    position: item.position.trim(),
-    location: item.location.trim() || null,
-    employment_type: item.employment_type || null,
-    experience_level: item.experience_level.trim() || null,
-    description: item.description.trim() || null,
-    required_skills: item.required_skills
-      .split(",")
-      .map((x) => x.trim())
-      .filter(Boolean),
-    preferred_skills: item.preferred_skills
-      .split(",")
-      .map((x) => x.trim())
-      .filter(Boolean),
-    deadline: item.deadline || null,
-    sort_order: sortOrder,
-  };
-}
-
-function PositionFields({ value, onChange, prefix = "" }) {
-  const change = (event) =>
-    onChange({ ...value, [event.target.name]: event.target.value });
-  return (
-    <div className="form-grid form-grid--two">
-      <Input
-        name="company_name"
-        label="계열사·회사명 *"
-        value={value.company_name}
-        onChange={change}
-        required
-      />
-      <Input
-        name="position"
-        label="직무명 *"
-        value={value.position}
-        onChange={change}
-        required
-      />
-      <Input
-        name="location"
-        label="지역"
-        value={value.location}
-        onChange={change}
-      />
-      <Select name="employment_type" label="고용 형태" options={employmentTypes.map((item)=>({value:item,label:item||"선택 안 함"}))} value={value.employment_type} onChange={(nextValue)=>onChange({...value,employment_type:nextValue})}/>
-      <Input
-        name="experience_level"
-        label="경력 조건"
-        value={value.experience_level}
-        onChange={change}
-      />
-      <Input
-        name="deadline"
-        label="마감일"
-        type="date"
-        value={value.deadline || ""}
-        onChange={change}
-      />
-      <Input
-        name="required_skills"
-        label="필수 기술 (쉼표로 구분)"
-        value={value.required_skills}
-        onChange={change}
-      />
-      <Input
-        name="preferred_skills"
-        label="우대 기술 (쉼표로 구분)"
-        value={value.preferred_skills}
-        onChange={change}
-      />
-      <label className="field form-field--wide">
-        <span className="field__label">{prefix}직무 설명</span>
-        <textarea
-          className="input textarea textarea--tall"
-          name="description"
-          value={value.description || ""}
-          onChange={change}
-        />
-      </label>
-    </div>
-  );
-}
+import { queryKeys } from "../services/queryClient.js";
 
 function JobInboxPage() {
-  const { session } = useAuth();
+  const { session, user } = useAuth();
   const token = session?.access_token;
-  const [items, setItems] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [message, setMessage] = useState("");
   const [url, setUrl] = useState("");
   const [analyzing, setAnalyzing] = useState(false);
@@ -162,38 +50,21 @@ function JobInboxPage() {
   const [analysis, setAnalysis] = useState(null);
   const [analysisPositions, setAnalysisPositions] = useState([]);
   const [positionEditor, setPositionEditor] = useState(null);
-  const [positionValue, setPositionValue] = useState(emptyPosition);
+  const [positionValue, setPositionValue] = useState(EMPTY_JOB_POSITION);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
   usePageHeader("공고 수집");
-  const load = useCallback(async () => {
-    if (!token) return;
-    setLoading(true);
-    setError("");
-    try {
-      const response = await getJobImports(token, {
-        search,
-        status,
-        limit: 100,
-        offset: 0,
-      });
-      setItems(response.items);
-      setTotal(response.total);
-      const available = response.items
-        .flatMap((item) => item.positions || [])
-        .filter((p) => p.status !== "excluded")
-        .map((p) => p.id);
-      setSelected((current) => current.filter((id) => available.includes(id)));
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setLoading(false);
-    }
-  }, [token, search, status]);
+  const queryParams = useMemo(() => ({ search, status, limit: 100, offset: 0 }), [search, status]);
+  const importsQuery = useQuery({ queryKey: queryKeys.jobImports(user?.id, queryParams), queryFn: () => getJobImports(token, queryParams), enabled: Boolean(token && user?.id), placeholderData: (previousData) => previousData });
+  const items = importsQuery.data?.items ?? [];
+  const total = importsQuery.data?.total ?? 0;
+  const loading = importsQuery.isPending;
+  const error = actionError || importsQuery.error?.message || "";
   useEffect(() => {
-    load();
-  }, [load]);
+    const available = items.flatMap((item) => item.positions || []).filter((position) => position.status !== "excluded").map((position) => position.id);
+    setSelected((current) => current.filter((id) => available.includes(id)));
+  }, [items]);
   const selectable = useMemo(
     () =>
       items
@@ -216,15 +87,15 @@ function JobInboxPage() {
   async function analyze(event) {
     event.preventDefault();
     setAnalyzing(true);
-    setError("");
+    setActionError("");
     setMessage("");
     try {
       const result = await analyzeJobUrl(token, url.trim());
       setAnalysis(result);
-      setAnalysisPositions((result.positions || [result]).map(positionForm));
+      setAnalysisPositions((result.positions || [result]).map(toPositionForm));
       setFormError("");
     } catch (e) {
-      setError(e.message);
+      setActionError(e.message);
     } finally {
       setAnalyzing(false);
     }
@@ -246,7 +117,7 @@ function JobInboxPage() {
       return setFormError("모든 직무의 회사명과 직무명을 입력해주세요.");
     setSaving(true);
     setFormError("");
-    const positions = analysisPositions.map(positionPayload);
+    const positions = analysisPositions.map(toPositionPayload);
     const first = positions[0];
     const payload = {
       source_type: "url",
@@ -263,7 +134,7 @@ function JobInboxPage() {
       setAnalysis(null);
       setUrl("");
       setMessage(`${positions.length}개의 모집 직무를 수집함에 저장했습니다.`);
-      await load();
+      await importsQuery.refetch();
     } catch (e) {
       setFormError(e.message);
     } finally {
@@ -272,7 +143,7 @@ function JobInboxPage() {
   }
   function openPosition(importItem, position = null) {
     setPositionEditor({ importItem, position });
-    setPositionValue(positionForm(position || {}));
+    setPositionValue(toPositionForm(position || {}));
     setFormError("");
   }
   async function savePosition(event) {
@@ -281,7 +152,7 @@ function JobInboxPage() {
       return setFormError("회사명과 직무명을 입력해주세요.");
     setSaving(true);
     try {
-      const payload = positionPayload(
+      const payload = toPositionPayload(
         positionValue,
         positionEditor.position?.sort_order ||
           positionEditor.importItem.positions.length,
@@ -299,7 +170,7 @@ function JobInboxPage() {
           payload,
         );
       setPositionEditor(null);
-      await load();
+      await importsQuery.refetch();
     } catch (e) {
       setFormError(e.message);
     } finally {
@@ -316,16 +187,16 @@ function JobInboxPage() {
   async function saveIds(ids) {
     if (!ids.length) return;
     setSaving(true);
-    setError("");
+    setActionError("");
     try {
       const response = await saveJobImportsBatch(token, ids);
       setMessage(
         `${response.saved.length}개 직무를 관심 공고에 담았습니다.${response.failed.length ? ` ${response.failed.length}개는 저장하지 못했습니다.` : ""}`,
       );
       setSelected([]);
-      await load();
+      await importsQuery.refetch();
     } catch (e) {
-      setError(e.message);
+      setActionError(e.message);
     } finally {
       setSaving(false);
     }
@@ -343,9 +214,9 @@ function JobInboxPage() {
         setMessage(`${deleteTarget.ids.length}개 직무를 삭제했습니다.`);
       } else await deleteJobImportPosition(token, deleteTarget.item.id);
       setDeleteTarget(null);
-      await load();
+      await importsQuery.refetch();
     } catch (e) {
-      setError(e.message);
+      setActionError(e.message);
       setDeleteTarget(null);
     } finally {
       setSaving(false);
@@ -390,7 +261,7 @@ function JobInboxPage() {
           <Button variant="secondary">검색</Button>
         </form>
         <div className="jobs-filters">
-          <Select options={[{value:"",label:"전체 상태"},...Object.entries(statusLabels).map(([value,label])=>({value,label}))]} value={status} onChange={setStatus} placeholder="전체 상태"/>
+          <Select options={[{value:"",label:"전체 상태"},...Object.entries(JOB_IMPORT_STATUS_LABELS).map(([value,label])=>({value,label}))]} value={status} onChange={setStatus} placeholder="전체 상태"/>
         </div>
       </Card>
       <div className="inbox-actions">
@@ -442,7 +313,7 @@ function JobInboxPage() {
         <Card>
           <ErrorState
             message={error}
-            action={<Button onClick={load}>다시 시도</Button>}
+            action={<Button onClick={() => importsQuery.refetch()}>다시 시도</Button>}
           />
         </Card>
       ) : items.length === 0 ? (
@@ -481,6 +352,7 @@ function JobInboxPage() {
                   </Button>
                 </div>
               </div>
+              <SourceImageToggle rawData={item.raw_data} />
               <div className="inbox-position-list">
                 {item.positions.map((position) => (
                   <article
@@ -500,9 +372,9 @@ function JobInboxPage() {
                         <h3>
                           {position.company_name} · {position.position}
                         </h3>
-                        {statusLabels[position.status] && (
-                          <Badge tone={statusTones[position.status]}>
-                            {statusLabels[position.status]}
+                        {JOB_IMPORT_STATUS_LABELS[position.status] && (
+                          <Badge tone={JOB_IMPORT_STATUS_TONES[position.status]}>
+                            {JOB_IMPORT_STATUS_LABELS[position.status]}
                           </Badge>
                         )}
                       </div>
@@ -577,28 +449,7 @@ function JobInboxPage() {
                 ))}
               </div>
             )}
-            {analysis.raw_data?.image_type && (
-              <details className="inbox-ocr-review">
-                <summary>이미지형 공고 OCR 결과 확인</summary>
-                {analysis.raw_data.image_urls?.[0] && (
-                  <a
-                    href={analysis.raw_data.image_urls[0]}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <img
-                      src={analysis.raw_data.image_urls[0]}
-                      alt="OCR로 분석한 원본 채용공고"
-                    />
-                  </a>
-                )}
-                <p>
-                  OCR이 제안한 직무는 아래 입력란에서 수정하거나 삭제할 수
-                  있습니다.
-                </p>
-                <pre>{analysis.raw_data.ocr_text}</pre>
-              </details>
-            )}
+            <SourceImageToggle rawData={analysis.raw_data} showOcr />
             <div className="inbox-analysis-heading">
               <strong>모집 직무 {analysisPositions.length}개</strong>
               <Button
@@ -607,7 +458,7 @@ function JobInboxPage() {
                 onClick={() =>
                   setAnalysisPositions((current) => [
                     ...current,
-                    positionForm(),
+                    toPositionForm(),
                   ])
                 }
               >

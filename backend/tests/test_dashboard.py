@@ -27,6 +27,21 @@ class DashboardApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["counts"]["jobs"], 2)
 
+    def test_authenticated_get_supports_private_etag_revalidation(self):
+        self.service.summary.return_value = {"counts": {"jobs": 2}}
+        headers = {"Authorization": "Bearer cache-test"}
+
+        first = self.client.get("/dashboard/summary", headers=headers)
+        second = self.client.get(
+            "/dashboard/summary",
+            headers={**headers, "If-None-Match": first.headers["etag"]},
+        )
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.headers["cache-control"], "private, max-age=0, must-revalidate")
+        self.assertEqual(second.status_code, 304)
+        self.assertEqual(second.content, b"")
+
 
 class DashboardAuthenticationTests(unittest.TestCase):
     def test_dashboard_requires_login(self):

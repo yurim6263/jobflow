@@ -1,10 +1,12 @@
 // 채용공고 목록을 검색·필터링하고 공고를 등록하거나 즐겨찾기합니다.
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Badge from '../components/ui/Badge.jsx'
 import Button from '../components/ui/Button.jsx'
 import Card from '../components/ui/Card.jsx'
+import DeadlineBadge from '../components/ui/DeadlineBadge.jsx'
 import Input from '../components/ui/Input.jsx'
 import Modal from '../components/ui/Modal.jsx'
 import Select from '../components/ui/Select.jsx'
@@ -12,6 +14,8 @@ import { EmptyState, ErrorState, LoadingState } from '../components/ui/PageState
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { usePageHeader } from '../contexts/PageHeaderContext.jsx'
 import { createJob, getJobs, updateJob } from '../services/api.js'
+import { queryKeys } from '../services/queryClient.js'
+import { formatListLocation } from '../utils/location.js'
 
 const PAGE_SIZE = 10
 export const statusOptions = [
@@ -32,11 +36,7 @@ function SelectField({ id, label, options, value, onChange, name }) {
 }
 
 function JobsPage() {
-  const { session } = useAuth()
-  const [jobs, setJobs] = useState([])
-  const [total, setTotal] = useState(0)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const { session, user } = useAuth()
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [form, setForm] = useState(initialForm)
   const [formError, setFormError] = useState('')
@@ -45,7 +45,7 @@ function JobsPage() {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [favoriteOnly, setFavoriteOnly] = useState(false)
-  const [sortOption, setSortOption] = useState('created_at:desc')
+  const [sortOption, setSortOption] = useState('deadline:asc')
   const [page, setPage] = useState(1)
   const [favoriteUpdatingId, setFavoriteUpdatingId] = useState(null)
   const [favoriteError, setFavoriteError] = useState('')
@@ -53,28 +53,23 @@ function JobsPage() {
   usePageHeader('관심 공고')
 
   const accessToken = session?.access_token
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const [sort, order] = sortOption.split(':')
+  const queryParams = useMemo(() => ({
+    search, application_status: statusFilter, is_favorite: favoriteOnly ? true : undefined,
+    sort, order, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE,
+  }), [search, statusFilter, favoriteOnly, sort, order, page])
+  const jobsQuery = useQuery({
+    queryKey: queryKeys.jobs(user?.id, queryParams),
+    queryFn: () => getJobs(accessToken, queryParams),
+    enabled: Boolean(accessToken && user?.id),
+    placeholderData: (previousData) => previousData,
+  })
+  const jobs = jobsQuery.data?.items ?? []
+  const total = jobsQuery.data?.total ?? 0
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const loading = jobsQuery.isPending
+  const error = jobsQuery.error?.message || ''
 
-  const loadJobs = useCallback(async () => {
-    if (!accessToken) return
-    setLoading(true)
-    setError('')
-    try {
-      const result = await getJobs(accessToken, {
-        search, application_status: statusFilter, is_favorite: favoriteOnly ? true : undefined,
-        sort, order, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE,
-      })
-      setJobs(result.items)
-      setTotal(result.total)
-    } catch (requestError) {
-      setError(requestError.message)
-    } finally {
-      setLoading(false)
-    }
-  }, [accessToken, search, statusFilter, favoriteOnly, sort, order, page])
-
-  useEffect(() => { loadJobs() }, [loadJobs])
   useEffect(() => { setPage(1) }, [search, statusFilter, favoriteOnly, sortOption])
 
   const resultDescription = useMemo(() => total === 0 ? '등록된 공고가 없습니다.' : `총 ${total}개의 공고`, [total])
@@ -111,7 +106,6 @@ function JobsPage() {
       setForm(initialForm)
       setIsModalOpen(false)
       setPage(1)
-      await loadJobs()
     } catch (requestError) {
       setFormError(requestError.message)
     } finally {
@@ -123,8 +117,8 @@ function JobsPage() {
     setFavoriteUpdatingId(job.id)
     setFavoriteError('')
     try {
-      const updatedJob = await updateJob(accessToken, job.id, { is_favorite: !job.is_favorite })
-      setJobs((current) => current.map((item) => item.id === job.id ? updatedJob : item))
+      await updateJob(accessToken, job.id, { is_favorite: !job.is_favorite })
+      await jobsQuery.refetch()
     } catch (requestError) {
       setFavoriteError(requestError.message)
     } finally {
@@ -140,16 +134,18 @@ function JobsPage() {
           <Button type="submit" variant="secondary">검색</Button>
         </form>
         <div className="jobs-filters">
-          <Select ariaLabel="지원 상태 필터" options={[{ value: '', label: '전체 상태' }, ...statusOptions.map(([value, label]) => ({ value, label }))]} value={statusFilter} onChange={setStatusFilter} placeholder="전체 상태" />
-          <label className="checkbox-field"><input type="checkbox" checked={favoriteOnly} onChange={(event) => setFavoriteOnly(event.target.checked)} /> 즐겨찾기만</label>
-          <Select ariaLabel="정렬" options={[{ value: 'created_at:desc', label: '최근 등록순' }, { value: 'created_at:asc', label: '오래된 등록순' }, { value: 'deadline:asc', label: '마감일 빠른순' }, { value: 'deadline:desc', label: '마감일 늦은순' }, { value: 'company_name:asc', label: '회사명순' }]} value={sortOption} onChange={setSortOption} />
+          <div className="jobs-filter-group">
+            <Select ariaLabel="지원 상태 필터" options={[{ value: '', label: '전체 상태' }, ...statusOptions.map(([value, label]) => ({ value, label }))]} value={statusFilter} onChange={setStatusFilter} placeholder="전체 상태" />
+            <Select ariaLabel="정렬" options={[{ value: 'deadline:asc', label: '마감일 빠른순' }, { value: 'deadline:desc', label: '마감일 늦은순' }, { value: 'created_at:desc', label: '최근 등록순' }, { value: 'created_at:asc', label: '오래된 등록순' }, { value: 'company_name:asc', label: '회사명순' }]} value={sortOption} onChange={setSortOption} />
+            <button className={`favorite-filter ${favoriteOnly ? 'favorite-filter--active' : ''}`} type="button" aria-pressed={favoriteOnly} onClick={() => setFavoriteOnly((current) => !current)}><span aria-hidden="true">{favoriteOnly ? '★' : '☆'}</span> 즐겨찾기</button>
+          </div>
         </div>
       </Card>
 
       <div className="list-heading"><span>{resultDescription}</span><Button onClick={() => setIsModalOpen(true)}>+ 관심 공고 등록</Button></div>
       {favoriteError && <p className="form-error jobs-action-error" role="alert">{favoriteError}</p>}
       {loading ? <Card><LoadingState message="채용공고를 불러오는 중입니다." /></Card> :
-        error ? <Card><ErrorState message={error} action={<Button variant="secondary" onClick={loadJobs}>다시 시도</Button>} /></Card> :
+        error ? <Card><ErrorState message={error} action={<Button variant="secondary" onClick={() => jobsQuery.refetch()}>다시 시도</Button>} /></Card> :
           jobs.length === 0 ? <Card><EmptyState title={search || statusFilter || favoriteOnly ? '조건에 맞는 공고가 없습니다.' : '아직 등록된 공고가 없습니다.'} description="새 공고를 등록해 지원 준비를 시작해보세요." action={<Button onClick={() => setIsModalOpen(true)}>관심 공고 등록</Button>} /></Card> :
             <div className="jobs-list">{jobs.map((job) => {
               const meta = statusMeta[job.application_status] ?? statusMeta.interested
@@ -160,9 +156,11 @@ function JobsPage() {
                     <div className="job-card__badges"><Badge tone={meta.tone}>{meta.label}</Badge>{job.employment_type && <Badge>{job.employment_type}</Badge>}{job.experience_level && <Badge>{job.experience_level}</Badge>}</div>
                     {job.required_skills.length > 0 && <div className="job-card__skills">{job.required_skills.slice(0, 5).map((skill) => <span key={skill}>#{skill}</span>)}</div>}
                   </div>
-                  <div className="job-card__meta"><span>{job.location || '지역 미정'}</span><span>{job.deadline ? `마감 ${job.deadline}` : '마감일 미정'}</span></div>
                 </Link>
-                <button className={`favorite-button ${job.is_favorite ? 'favorite-button--active' : ''}`} type="button" disabled={favoriteUpdatingId === job.id} onClick={() => toggleFavorite(job)} aria-label={job.is_favorite ? '즐겨찾기 해제' : '즐겨찾기 추가'} aria-pressed={job.is_favorite}>{job.is_favorite ? '★' : '☆'}</button>
+                <div className="job-card__aside">
+                  <button className={`favorite-button ${job.is_favorite ? 'favorite-button--active' : ''}`} type="button" disabled={favoriteUpdatingId === job.id} onClick={() => toggleFavorite(job)} aria-label={job.is_favorite ? '즐겨찾기 해제' : '즐겨찾기 추가'} aria-pressed={job.is_favorite}>{job.is_favorite ? '★' : '☆'}</button>
+                  <Link className="job-card__meta" to={`/jobs/${job.id}`}><span className="job-card__location">{formatListLocation(job.location)}</span><DeadlineBadge value={job.deadline} /></Link>
+                </div>
               </article>
             })}</div>}
 

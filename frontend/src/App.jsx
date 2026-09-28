@@ -1,57 +1,61 @@
-// 주소에 맞는 페이지를 보여주는 파일입니다.
-// 앞으로 새로운 화면을 만들 때 이곳에 주소를 추가합니다.
-
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import AppLayout from './layouts/AppLayout.jsx'
-import ApplicationsPage from './pages/ApplicationsPage.jsx'
-import AnalyticsPage from './pages/AnalyticsPage.jsx'
-import ApplicationDetailPage from './pages/ApplicationDetailPage.jsx'
-import CalendarPage from './pages/CalendarPage.jsx'
-import CareerPage from './pages/CareerPage.jsx'
-import DocumentsPage from './pages/DocumentsPage.jsx'
-import DocumentDetailPage from './pages/DocumentDetailPage.jsx'
 import ProtectedRoute from './components/auth/ProtectedRoute.jsx'
-import HomePage from './pages/HomePage.jsx'
-import JobsPage from './pages/JobsPage.jsx'
-import JobDetailPage from './pages/JobDetailPage.jsx'
-import JobInboxPage from './pages/JobInboxPage.jsx'
-import InterviewsPage from './pages/InterviewsPage.jsx'
-import InterviewDetailPage from './pages/InterviewDetailPage.jsx'
-import LoginPage from './pages/LoginPage.jsx'
-import MyPage from './pages/MyPage.jsx'
-import NotFoundPage from './pages/NotFoundPage.jsx'
-import SignupPage from './pages/SignupPage.jsx'
-import StyleComparisonPage from './pages/StyleComparisonPage.jsx'
-import TodosPage from './pages/TodosPage.jsx'
-import UiGuidePage from './pages/UiGuidePage.jsx'
+import { LoadingState } from './components/ui/PageState.jsx'
+
+const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage.jsx'))
+const ApplicationDetailPage = lazy(() => import('./pages/ApplicationDetailPage.jsx'))
+const ApplicationsPage = lazy(() => import('./pages/ApplicationsPage.jsx'))
+const CalendarPage = lazy(() => import('./pages/CalendarPage.jsx'))
+const CareerPage = lazy(() => import('./pages/CareerPage.jsx'))
+const DocumentDetailPage = lazy(() => import('./pages/DocumentDetailPage.jsx'))
+const DocumentsPage = lazy(() => import('./pages/DocumentsPage.jsx'))
+const HomePage = lazy(() => import('./pages/HomePage.jsx'))
+const InterviewDetailPage = lazy(() => import('./pages/InterviewDetailPage.jsx'))
+const InterviewsPage = lazy(() => import('./pages/InterviewsPage.jsx'))
+const JobDetailPage = lazy(() => import('./pages/JobDetailPage.jsx'))
+const JobInboxPage = lazy(() => import('./pages/JobInboxPage.jsx'))
+const JobsPage = lazy(() => import('./pages/JobsPage.jsx'))
+const LoginPage = lazy(() => import('./pages/LoginPage.jsx'))
+const MyPage = lazy(() => import('./pages/MyPage.jsx'))
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'))
+const SignupPage = lazy(() => import('./pages/SignupPage.jsx'))
+const TodosPage = lazy(() => import('./pages/TodosPage.jsx'))
+const UiGuidePage = lazy(() => import('./pages/UiGuidePage.jsx'))
+
+function ProtectedPage({ children }) {
+  return <ProtectedRoute>{children}</ProtectedRoute>
+}
 
 function App() {
   return (
-    <Routes>
-      <Route element={<AppLayout />}>
-        <Route path="/" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/signup" element={<SignupPage />} />
-        <Route path="/jobs" element={<ProtectedRoute><JobsPage /></ProtectedRoute>} />
-        <Route path="/jobs/:jobId" element={<ProtectedRoute><JobDetailPage /></ProtectedRoute>} />
-        <Route path="/job-inbox" element={<ProtectedRoute><JobInboxPage /></ProtectedRoute>} />
-        <Route path="/applications" element={<ProtectedRoute><ApplicationsPage /></ProtectedRoute>} />
-        <Route path="/applications/:applicationId" element={<ProtectedRoute><ApplicationDetailPage /></ProtectedRoute>} />
-        <Route path="/todos" element={<ProtectedRoute><TodosPage /></ProtectedRoute>} />
-        <Route path="/calendar" element={<ProtectedRoute><CalendarPage /></ProtectedRoute>} />
-        <Route path="/documents" element={<ProtectedRoute><DocumentsPage /></ProtectedRoute>} />
-        <Route path="/documents/:documentId" element={<ProtectedRoute><DocumentDetailPage /></ProtectedRoute>} />
-        <Route path="/career" element={<ProtectedRoute><CareerPage /></ProtectedRoute>} />
-        <Route path="/interview" element={<ProtectedRoute><InterviewsPage /></ProtectedRoute>} />
-        <Route path="/interview/:interviewId" element={<ProtectedRoute><InterviewDetailPage /></ProtectedRoute>} />
-        <Route path="/analytics" element={<ProtectedRoute><AnalyticsPage /></ProtectedRoute>} />
-        <Route path="/mypage" element={<ProtectedRoute><MyPage /></ProtectedRoute>} />
-        <Route path="/ui-guide" element={<ProtectedRoute><UiGuidePage /></ProtectedRoute>} />
-        <Route path="/style-comparison" element={<ProtectedRoute><StyleComparisonPage /></ProtectedRoute>} />
-        <Route path="/404" element={<NotFoundPage />} />
-        <Route path="*" element={<Navigate to="/404" replace />} />
-      </Route>
-    </Routes>
+    <Suspense fallback={<LoadingState message="화면을 불러오는 중입니다." />}>
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route path="/" element={<ProtectedPage><HomePage /></ProtectedPage>} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/signup" element={<SignupPage />} />
+          <Route path="/jobs" element={<ProtectedPage><JobsPage /></ProtectedPage>} />
+          <Route path="/jobs/:jobId" element={<ProtectedPage><JobDetailPage /></ProtectedPage>} />
+          <Route path="/job-inbox" element={<ProtectedPage><JobInboxPage /></ProtectedPage>} />
+          <Route path="/applications" element={<ProtectedPage><ApplicationsPage /></ProtectedPage>} />
+          <Route path="/applications/:applicationId" element={<ProtectedPage><ApplicationDetailPage /></ProtectedPage>} />
+          <Route path="/todos" element={<ProtectedPage><TodosPage /></ProtectedPage>} />
+          <Route path="/calendar" element={<ProtectedPage><CalendarPage /></ProtectedPage>} />
+          <Route path="/documents" element={<ProtectedPage><DocumentsPage /></ProtectedPage>} />
+          <Route path="/documents/:documentId" element={<ProtectedPage><DocumentDetailPage /></ProtectedPage>} />
+          <Route path="/career" element={<ProtectedPage><CareerPage /></ProtectedPage>} />
+          <Route path="/interview" element={<ProtectedPage><InterviewsPage /></ProtectedPage>} />
+          <Route path="/interview/:interviewId" element={<ProtectedPage><InterviewDetailPage /></ProtectedPage>} />
+          <Route path="/analytics" element={<ProtectedPage><AnalyticsPage /></ProtectedPage>} />
+          <Route path="/mypage" element={<ProtectedPage><MyPage /></ProtectedPage>} />
+          <Route path="/ui-guide" element={<ProtectedPage><UiGuidePage /></ProtectedPage>} />
+          <Route path="/404" element={<NotFoundPage />} />
+          <Route path="*" element={<Navigate to="/404" replace />} />
+        </Route>
+      </Routes>
+    </Suspense>
   )
 }
 

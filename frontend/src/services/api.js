@@ -1,15 +1,24 @@
 // 프론트엔드에서 백엔드로 요청을 보내는 파일입니다.
 // 서버 주소와 기본 오류 처리를 관리합니다.
 
+import { queryClient } from './queryClient.js'
+
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 
 async function apiRequest(path, { accessToken, ...options } = {}) {
+  const method = (options.method || 'GET').toUpperCase()
   const headers = new Headers(options.headers)
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
   if (options.body) headers.set('Content-Type', 'application/json')
+  const requestUrl = `${API_URL}${path}`
   let response
   try {
-    response = await fetch(`${API_URL}${path}`, { ...options, headers })
+    response = await fetch(requestUrl, { ...options, headers })
+    if (method === 'GET' && response.status === 304) {
+      // 일부 브라우저는 304를 저장된 본문과 결합하지 않고 그대로 전달합니다.
+      // 화면에 사용할 본문이 없으므로 HTTP 캐시를 우회해 한 번만 다시 받습니다.
+      response = await fetch(requestUrl, { ...options, headers, cache: 'no-store' })
+    }
   } catch {
     throw new Error('백엔드 서버에 연결할 수 없습니다. 서버 실행 상태를 확인해주세요.')
   }
@@ -26,8 +35,9 @@ async function apiRequest(path, { accessToken, ...options } = {}) {
     }
     throw new Error(message)
   }
-  if (response.status === 204) return null
-  return response.json()
+  const result = response.status === 204 ? null : await response.json()
+  if (method !== 'GET') queryClient.invalidateQueries()
+  return result
 }
 
 export async function checkServerHealth() {
@@ -92,6 +102,10 @@ export function createApplication(accessToken, application) {
   return apiRequest('/applications', { accessToken, method: 'POST', body: JSON.stringify(application) })
 }
 
+export function startApplicationFromJob(accessToken, jobId) {
+  return apiRequest(`/applications/from-job/${jobId}`, { accessToken, method: 'POST' })
+}
+
 export function getApplication(accessToken, applicationId) {
   return apiRequest(`/applications/${applicationId}`, { accessToken })
 }
@@ -149,6 +163,7 @@ export function getDocuments(accessToken, params = {}) {
 export const getDocument = (token, id) => apiRequest(`/documents/${id}`, { accessToken: token })
 export const createDocument = (token, body) => apiRequest('/documents', { accessToken: token, method: 'POST', body: JSON.stringify(body) })
 export const updateDocument = (token, id, body) => apiRequest(`/documents/${id}`, { accessToken: token, method: 'PATCH', body: JSON.stringify(body) })
+export const setDocumentCareerEvidence = (token, id, items) => apiRequest(`/documents/${id}/career-evidence`, { accessToken: token, method: 'PUT', body: JSON.stringify({ items }) })
 export const deleteDocument = (token, id) => apiRequest(`/documents/${id}`, { accessToken: token, method: 'DELETE' })
 export const duplicateDocument = (token, id) => apiRequest(`/documents/${id}/duplicate`, { accessToken: token, method: 'POST' })
 export const addDocumentItem = (token, id, body) => apiRequest(`/documents/${id}/items`, { accessToken: token, method: 'POST', body: JSON.stringify(body) })
@@ -187,6 +202,8 @@ export const addInterviewQuestion = (token, id, body) => apiRequest(`/interviews
 export const updateInterviewQuestion = (token, id, questionId, body) => apiRequest(`/interviews/${id}/questions/${questionId}`, { accessToken: token, method: 'PATCH', body: JSON.stringify(body) })
 export const deleteInterviewQuestion = (token, id, questionId) => apiRequest(`/interviews/${id}/questions/${questionId}`, { accessToken: token, method: 'DELETE' })
 export const reorderInterviewQuestions = (token, id, questionIds) => apiRequest(`/interviews/${id}/questions/order`, { accessToken: token, method: 'PUT', body: JSON.stringify({ question_ids: questionIds }) })
+export const generateInterviewMock = (token, id, documentId, questionCount = 7) => apiRequest(`/interviews/${id}/ai-mock`, { accessToken: token, method: 'POST', body: JSON.stringify({ document_id: documentId, question_count: questionCount }) })
+export const generateInterviewFeedback = (token, id, documentId = null) => apiRequest(`/interviews/${id}/ai-feedback`, { accessToken: token, method: 'POST', body: JSON.stringify({ document_id: documentId || null }) })
 export const getDashboardSummary = (token) => apiRequest('/dashboard/summary', { accessToken: token })
 export function getAnalyticsOverview(token, startDate, endDate) {
   const query = new URLSearchParams()

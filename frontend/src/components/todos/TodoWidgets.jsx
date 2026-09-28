@@ -4,6 +4,7 @@ import Button from '../ui/Button.jsx'
 import Input from '../ui/Input.jsx'
 import Modal from '../ui/Modal.jsx'
 import Select from '../ui/Select.jsx'
+import { deadlineMeta, formatDeadline } from '../../utils/deadline.js'
 
 export const emptyTodoForm = { title: '', description: '', priority: 'medium', due_at: '', job_id: '', application_id: '' }
 
@@ -22,9 +23,10 @@ export function toLocalDateTime(value) {
 
 export function dueLabel(todo) {
   if (!todo.due_at) return <span>마감일 없음</span>
-  const due = new Date(todo.due_at)
-  const overdue = !todo.is_completed && due < new Date()
-  return <span className={overdue ? 'todo-due todo-due--overdue' : 'todo-due'}>{overdue ? '기한 지남 · ' : ''}{new Intl.DateTimeFormat('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(due)}</span>
+  const meta = deadlineMeta(todo.due_at, { exact: true })
+  const level = todo.is_completed ? 'completed' : meta.level
+  const prefix = todo.is_completed ? '' : `${meta.label} · `
+  return <span className={`todo-due todo-due--${level}`}>{prefix}{formatDeadline(todo.due_at, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
 }
 
 export function TodoProgress({ todos }) {
@@ -52,18 +54,26 @@ export function CompactTodoRow({ todo, busy, onToggle, onEdit, onDelete }) {
   )
 }
 
-export function TodoGroupCard({ title, subtitle, applicationId, todos, actionId, onCreate, onEdit, onToggle, onDelete }) {
+export function TodoGroupCard({ title, subtitle, applicationId, todos, expanded, actionId, onExpand, onCreate, onEdit, onToggle, onDelete }) {
+  const incomplete = todos.filter((todo) => !todo.is_completed).length
   return (
-    <article className="card todo-group-card">
+    <article className={`todo-group-card ${expanded ? 'todo-group-card--open' : ''}`}>
       <header className="todo-group-card__header">
-        <div>
-          {applicationId ? <Link to={`/applications/${applicationId}`}>{title}</Link> : <h2>{title}</h2>}
-          {subtitle && <span>{subtitle}</span>}
+        <button className="todo-folder-trigger" type="button" aria-expanded={expanded} onClick={onExpand}>
+          <i className="todo-folder-icon" aria-hidden="true" />
+          <span className="todo-folder-title">
+            <strong>{title}</strong>
+            <small>{[subtitle, incomplete ? `미완료 ${incomplete}개` : '모두 완료'].filter(Boolean).join(' · ')}</small>
+          </span>
+          <i className="todo-folder-chevron" aria-hidden="true" />
+        </button>
+        <div className="todo-folder-actions">
+          {applicationId && <Link className="todo-folder-link" to={`/applications/${applicationId}`}>지원 관리</Link>}
+          <Button variant="secondary" onClick={onCreate}>+ 할 일</Button>
         </div>
-        <Button variant="secondary" onClick={onCreate}>+ 할 일</Button>
       </header>
       <TodoProgress todos={todos} />
-      {todos.length ? <div className="preparation-todo-list">{todos.map((todo) => <CompactTodoRow key={todo.id} todo={todo} busy={actionId === todo.id} onToggle={onToggle} onEdit={onEdit} onDelete={onDelete} />)}</div> : <p className="todo-group-empty">아직 준비할 일이 없습니다.</p>}
+      <div className="todo-folder-content" aria-hidden={!expanded}><div className="todo-folder-content__inner">{todos.length ? <div className="preparation-todo-list">{todos.map((todo) => <CompactTodoRow key={todo.id} todo={todo} busy={actionId === todo.id} onToggle={onToggle} onEdit={onEdit} onDelete={onDelete} />)}</div> : <p className="todo-group-empty">아직 준비할 일이 없습니다.</p>}</div></div>
     </article>
   )
 }
@@ -91,6 +101,7 @@ export function TodoFormModal({ open, editing, form, setForm, jobs = [], applica
           <Select id="todo-priority" name="priority" label="우선순위" options={[{value:'low',label:'낮음'},{value:'medium',label:'보통'},{value:'high',label:'높음'}]} value={form.priority} onChange={(value)=>setForm((current)=>({...current,priority:value}))}/>
           <Input id="todo-due" name="due_at" label="마감일과 시간" type="datetime-local" value={form.due_at} onChange={change} />
         </div>
+        <p className="field-hint">높음: 2일 내 처리하거나 다음 단계를 막는 일 · 보통: 일주일 내 중요한 일 · 낮음: 기한 없는 개선·정리 작업</p>
         {!fixedApplication && <div className="form-grid form-grid--two">
           <Select id="todo-job" name="job_id" label="연결 공고" options={[{value:'',label:'연결 안 함'},...jobs.map((job)=>({value:job.id,label:`${job.company_name} · ${job.position}`}))]} value={form.job_id} onChange={(value)=>setForm((current)=>({...current,job_id:value,application_id:value===current.job_id?current.application_id:''}))}/>
           <Select id="todo-application" name="application_id" label="연결 지원 기록" options={[{value:'',label:'연결 안 함'},...applications.map((item)=>({value:item.id,label:`${item.company_name} · ${item.position}`}))]} value={form.application_id} onChange={(value)=>setForm((current)=>{const selected=applications.find((item)=>item.id===value);return {...current,application_id:value,job_id:selected?.job_id??current.job_id}})}/>

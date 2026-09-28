@@ -12,6 +12,7 @@ import httpx
 from bs4 import BeautifulSoup
 from fastapi import HTTPException
 
+from app.services.job_image_ai import JobImageAiAnalyzer
 from app.services.job_image_ocr import JobImageOcrAnalyzer
 
 MAX_HTML_BYTES = 2_000_000
@@ -36,26 +37,99 @@ class JobUrlAnalyzer:
             image_analysis = JobImageOcrAnalyzer().analyze(final_url)
         except (httpx.HTTPError, OSError, ValueError, RuntimeError):
             image_analysis = None
+        ai_analysis = None
+        ai_error = None
+        ai_rejected_reason = None
         if image_analysis:
-            details = image_analysis.get("position_details") or []
-            if details:
+            source_metadata = image_analysis.get("source_metadata") or {}
+            ocr_details = image_analysis.get("position_details") or []
+            if source_metadata.get("provider") == "posco":
+                base = positions[0]
+                active_dates = re.findall(r"\d{4}-\d{2}-\d{2}", source_metadata.get("active_date", ""))
+                recruitment_type = source_metadata.get("recruitment_type", "")
+                positions = [{
+                    **base,
+                    "source_name": "POSCO 채용",
+                    "external_id": source_metadata.get("posting_id"),
+                    "company_name": source_metadata.get("company_name") or "포스코",
+                    "position": source_metadata.get("title") or "모집 직무 확인 필요",
+                    "experience_level": "신입" if "신입" in recruitment_type else base.get("experience_level"),
+                    "description": "이미지형 공고입니다. 아래 원본 공고 이미지에서 모집 직무와 지원 자격을 확인해주세요.",
+                    "required_skills": [],
+                    "preferred_skills": [],
+                    "deadline": active_dates[-1] if active_dates else base.get("deadline"),
+                    "analysis_warnings": ["POSCO 공식 데이터로 기본 정보를 가져왔습니다. 세부 내용은 원본 공고 이미지를 확인해주세요."],
+                }]
+            official_context = {
+                **source_metadata,
+                "page_company_name": positions[0].get("company_name"),
+                "page_title": positions[0].get("position"),
+                "page_deadline": positions[0].get("deadline"),
+                "detected_position_rows": [detail.get("position") for detail in ocr_details if detail.get("position")],
+            }
+            try:
+                ai_analysis = JobImageAiAnalyzer().analyze(
+                    image_analysis["image_urls"][0],
+                    image_analysis.get("ocr_text") or "",
+                    official_context,
+                )
+            except (httpx.HTTPError, OSError, ValueError, KeyError, StopIteration, json.JSONDecodeError) as error:
+                ai_error = type(error).__name__
+
+            if ai_analysis and len(ocr_details) > 1 and len(ai_analysis.get("positions") or []) < len(ocr_details):
+                ai_rejected_reason = (
+                    f"AI가 {len(ocr_details)}개 모집 행 중 {len(ai_analysis.get('positions') or [])}개만 반환했습니다."
+                )
+
+            if ai_analysis and ai_analysis.get("positions") and not ai_rejected_reason:
                 base = positions[0]
                 positions = []
-                for detail in details:
-                    description = detail.get("description") or None
-                    required, preferred = self._skills(description or "")
+                official_company = source_metadata.get("company_name") or base.get("company_name")
+                official_deadline = base.get("deadline") or ai_analysis.get("deadline")
+                for detail in ai_analysis["positions"]:
+                    warnings = [
+                        *(base.get("analysis_warnings") or []),
+                        "이미지형 공고를 AI로 분석했습니다. 저장 전에 원본 이미지와 비교해주세요.",
+                    ]
+                    if detail.get("confidence", 0) < 0.65:
+                        warnings.append(f"'{detail['position']}' 직무의 AI 분석 신뢰도가 낮습니다.")
                     positions.append({
                         **base,
                         "position": detail["position"],
                         "location": detail.get("location") or base.get("location"),
-                        "description": description,
-                        "required_skills": required,
-                        "preferred_skills": preferred,
+                        "company_name": official_company or ai_analysis.get("company_name") or "회사명 확인 필요",
+                        "employment_type": detail.get("employment_type") or base.get("employment_type"),
+                        "experience_level": detail.get("experience_level") or base.get("experience_level"),
+                        "description": detail.get("description") or None,
+                        "required_skills": detail.get("required_skills") or [],
+                        "preferred_skills": detail.get("preferred_skills") or [],
+                        "deadline": official_deadline,
+                        "analysis_warnings": warnings,
                     })
+            else:
+                details = ocr_details
+                if details and source_metadata.get("provider") != "posco":
+                    base = positions[0]
+                    positions = []
+                    for detail in details:
+                        description = detail.get("description") or None
+                        required, preferred = self._skills(description or "")
+                        positions.append({
+                            **base,
+                            "position": detail["position"],
+                            "location": detail.get("location") or base.get("location"),
+                            "description": description,
+                            "required_skills": required,
+                            "preferred_skills": preferred,
+                        })
             for position in positions:
                 position["analysis_warnings"] = list(dict.fromkeys([
                     *(position.get("analysis_warnings") or []),
-                    "이미지형 공고를 OCR로 분석했습니다. 직무와 근무조건을 원본 공고와 비교해주세요.",
+                    *([] if ai_analysis and ai_analysis.get("positions") and not ai_rejected_reason else [
+                        "이미지형 공고를 OCR로 분석했습니다. 직무와 근무조건을 원본 공고와 비교해주세요."
+                    ]),
+                    *(["AI 이미지 분석을 사용할 수 없어 OCR 분석 결과를 표시했습니다."] if ai_error else []),
+                    *([f"{ai_rejected_reason} 누락 방지를 위해 OCR 표 분석 결과를 표시했습니다."] if ai_rejected_reason else []),
                 ]))
         candidate = {**positions[0], "positions": positions}
         candidate["analysis_warnings"] = list(dict.fromkeys(warning for position in positions for warning in position.get("analysis_warnings", [])))
@@ -63,6 +137,10 @@ class JobUrlAnalyzer:
             "structured_data_found": bool(postings), "position_count": len(positions),
             "page_title": soup.title.get_text(" ", strip=True)[:500] if soup.title else None,
             **(image_analysis or {}),
+            "ai_analysis_used": bool(ai_analysis and ai_analysis.get("positions") and not ai_rejected_reason),
+            "ai_analysis": ai_analysis or {},
+            "ai_analysis_error": ai_error,
+            "ai_analysis_rejected_reason": ai_rejected_reason,
         }
         return candidate
 
@@ -225,7 +303,8 @@ class JobUrlAnalyzer:
                 "company_name": company.strip()[:100], "position": position.strip()[:100], "location": location.strip()[:100] or None,
                 "employment_type": (employment or "")[:50] or None, "experience_level": experience[:50] or None,
                 "description": description[:10_000] or None, "required_skills": required or [], "preferred_skills": preferred or [],
-                "deadline": deadline, "analysis_warnings": list(dict.fromkeys(warnings))}
+                "deadline": deadline,
+                "analysis_warnings": list(dict.fromkeys(warnings))}
 
     @staticmethod
     def _skills(text: str) -> tuple[list[str], list[str]]:

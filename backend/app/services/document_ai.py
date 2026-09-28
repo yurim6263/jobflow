@@ -186,6 +186,39 @@ def _fit_character_limit(value: str, limit: int | None) -> str:
     return shortened[:boundary + 1] if boundary >= int(limit * 0.6) else shortened
 
 
+def _request_gemini(payload: dict[str, Any]) -> dict[str, Any]:
+    response = None
+    for attempt in range(3):
+        try:
+            response = httpx.post(
+                "https://generativelanguage.googleapis.com/v1beta/interactions",
+                headers={"x-goog-api-key": settings.gemini_api_key, "Content-Type": "application/json"},
+                json=payload,
+                timeout=60,
+            )
+            response.raise_for_status()
+            break
+        except httpx.HTTPStatusError as request_error:
+            if request_error.response.status_code not in (408, 500, 502, 503, 504) or attempt == 2:
+                raise
+            time.sleep((2 ** attempt) + random.uniform(0, 0.25))
+        except (httpx.TimeoutException, httpx.ConnectError):
+            if attempt == 2:
+                raise
+            time.sleep((2 ** attempt) + random.uniform(0, 0.25))
+    if response is None:
+        raise httpx.RequestError("Gemini 응답이 없습니다.")
+    body = response.json()
+    output_text = next(
+        content["text"]
+        for step in reversed(body.get("steps", []))
+        if step.get("type") == "model_output"
+        for content in step.get("content", [])
+        if content.get("type") == "text"
+    )
+    return json.loads(output_text)
+
+
 def review_document_item(document: dict[str, Any], item: dict[str, Any], job: dict[str, Any] | None, career: dict[str, list[dict[str, Any]]], focus: str) -> dict[str, Any]:
     if not settings.gemini_api_key:
         raise HTTPException(status_code=503, detail="AI 첨삭을 사용하려면 서버에 GEMINI_API_KEY를 설정해주세요.")
@@ -194,6 +227,7 @@ def review_document_item(document: dict[str, Any], item: dict[str, Any], job: di
     if not answer and not has_career:
         raise HTTPException(status_code=400, detail="답변을 작성하거나 경력 관리에 경험 정보를 먼저 등록해주세요.")
     limit = item.get("max_characters")
+    target_min = round(limit * .9) if limit else None
     selected_career = _select_relevant_career(career, document, item, job)
     task = "현재 답변을 중심으로 첨삭" if answer else "경력 정보에서 관련 근거를 골라 답변 초안을 생성"
     prompt = f"""다음 취업 지원 문서에 대해 {task}하세요. {FOCUS_LABELS[focus]} 검토하세요.
@@ -208,6 +242,9 @@ improvements에는 원문의 부족한 점과 이를 어떻게 수정해야 하�
 used_sources에는 개선문에 실제 활용한 경력 항목만 원본 id와 함께 기록하세요. 사용하지 않았다면 빈 배열로 반환하세요.
 missing_information에는 사실을 꾸며내지 않고서는 보완할 수 없는 정보만 질문 형태가 아닌 간결한 안내문으로 기록하세요. 부족한 정보가 없다면 빈 배열로 반환하세요.
 글자 수 제한: {f'{limit}자 이하' if limit else '제한 없음'}
+글자 수 목표: {f'{target_min}~{limit}자' if limit else '내용에 필요한 만큼 충분히 작성'}
+제공된 사실이 충분하다면 revised_answer를 목표 글자 수 범위에 맞춰 구체적으로 작성하세요. 최대 글자 수보다 지나치게 짧게 끝내지 마세요.
+다만 새로운 경험을 만들거나 같은 말을 반복하면서 분량을 억지로 늘리지 마세요. 목표 분량을 채울 사실이 부족하면 짧게 작성하고 missing_information에 부족한 내용을 알리세요.
 
 [문서]
 종류: {document.get('document_type')}
@@ -232,36 +269,23 @@ missing_information에는 사실을 꾸며내지 않고서는 보완할 수 없�
         model = payload["model"]
         if not model or any(character not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_." for character in model):
             raise HTTPException(status_code=500, detail="GEMINI_MODEL 설정이 올바르지 않습니다.")
-        response = None
-        for attempt in range(3):
-            try:
-                response = httpx.post(
-                    "https://generativelanguage.googleapis.com/v1beta/interactions",
-                    headers={"x-goog-api-key": settings.gemini_api_key, "Content-Type": "application/json"},
-                    json=payload,
-                    timeout=60,
-                )
-                response.raise_for_status()
-                break
-            except httpx.HTTPStatusError as request_error:
-                if request_error.response.status_code not in (408, 500, 502, 503, 504) or attempt == 2:
-                    raise
-                time.sleep((2 ** attempt) + random.uniform(0, 0.25))
-            except (httpx.TimeoutException, httpx.ConnectError):
-                if attempt == 2:
-                    raise
-                time.sleep((2 ** attempt) + random.uniform(0, 0.25))
-        if response is None:
-            raise httpx.RequestError("Gemini 응답이 없습니다.")
-        body = response.json()
-        output_text = next(
-            content["text"]
-            for step in reversed(body.get("steps", []))
-            if step.get("type") == "model_output"
-            for content in step.get("content", [])
-            if content.get("type") == "text"
-        )
-        result = json.loads(output_text)
+        result = _request_gemini(payload)
+        revised_length = len(str(result.get("revised_answer") or "").strip())
+        context_size = len(answer) + sum(len(json.dumps(entry, ensure_ascii=False, default=str)) for entries in selected_career.values() for entry in entries)
+        if limit and revised_length < target_min and context_size >= max(80, target_min // 2) and not result.get("missing_information"):
+            expansion_payload = payload | {
+                "input": f"""{prompt}
+
+[첫 번째 첨삭 결과]
+{json.dumps(result, ensure_ascii=False)}
+
+첫 번째 revised_answer가 {revised_length}자로 목표인 {target_min}~{limit}자보다 짧습니다.
+제공된 원문과 경력 정보에 있는 사실만 사용해 근거, 행동, 과정, 결과의 연결을 더 구체화하고 목표 범위에 가깝게 보완하세요.
+새 사실을 만들거나 같은 표현을 반복하지 말고, 전체 JSON 형식으로 다시 반환하세요."""
+            }
+            expanded = _request_gemini(expansion_payload)
+            if len(str(expanded.get("revised_answer") or "").strip()) > revised_length:
+                result = expanded
     except HTTPException:
         raise
     except httpx.HTTPStatusError as error:

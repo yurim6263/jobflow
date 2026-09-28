@@ -20,11 +20,13 @@ def get_interviews_service(current_user: AuthenticatedUser = Depends(get_current
 def list_interviews(search: str | None = None, stage: InterviewStage | None = None,
                     status_value: InterviewStatus | None = Query(default=None, alias="status"),
                     result: InterviewResult | None = None,
+                    application_id: UUID | None = None,
                     limit: Annotated[int, Query(ge=1, le=100)] = 20,
                     offset: Annotated[int, Query(ge=0)] = 0,
                     service: InterviewsService = Depends(get_interviews_service)):
     items, total = service.list(search=search.strip() if search else None, stage=stage,
-                                status=status_value, result=result, limit=limit, offset=offset)
+                                status=status_value, result=result, application_id=application_id,
+                                limit=limit, offset=offset)
     return {"items": items, "total": total, "limit": limit, "offset": offset}
 
 
@@ -89,3 +91,21 @@ def reorder_questions(interview_id: UUID, payload: InterviewQuestionOrder,
     if not service.reorder_questions(interview_id, payload.question_ids):
         raise HTTPException(status_code=404, detail="면접 기록을 찾을 수 없습니다.")
     return Response(status_code=204)
+
+
+@router.post("/{interview_id}/ai-mock")
+def generate_ai_mock(interview_id: UUID, payload: InterviewMockRequest,
+                     service: InterviewsService = Depends(get_interviews_service)):
+    item = service.generate_mock(interview_id, payload.document_id, payload.question_count)
+    if item is None:
+        raise HTTPException(status_code=404, detail="면접 기록을 찾을 수 없습니다.")
+    return item
+
+
+@router.post("/{interview_id}/ai-feedback")
+def generate_ai_feedback(interview_id: UUID, payload: InterviewFeedbackRequest,
+                         service: InterviewsService = Depends(get_interviews_service)):
+    item = service.generate_feedback(interview_id, payload.document_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="면접 기록을 찾을 수 없습니다.")
+    return item

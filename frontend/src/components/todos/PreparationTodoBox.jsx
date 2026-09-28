@@ -1,14 +1,17 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import Button from '../ui/Button.jsx'
 import Card from '../ui/Card.jsx'
 import Modal from '../ui/Modal.jsx'
 import { createTodo, deleteTodo, getTodos, updateTodo } from '../../services/api.js'
+import { useAuth } from '../../contexts/AuthContext.jsx'
+import { queryKeys } from '../../services/queryClient.js'
 import { CompactTodoRow, emptyTodoForm, TodoFormModal, TodoProgress, toLocalDateTime } from './TodoWidgets.jsx'
 
 function PreparationTodoBox({ accessToken, application }) {
-  const [todos, setTodos] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const { user } = useAuth()
+  const queryClient = useQueryClient()
+  const [actionError, setActionError] = useState('')
   const [form, setForm] = useState(emptyTodoForm)
   const [editingId, setEditingId] = useState(null)
   const [modalOpen, setModalOpen] = useState(false)
@@ -17,30 +20,27 @@ function PreparationTodoBox({ accessToken, application }) {
   const [actionId, setActionId] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
 
-  const load = useCallback(async () => {
-    if (!accessToken) return
-    setLoading(true)
-    setError('')
-    try {
+  const todosQueryKey = queryKeys.preparationTodos(user?.id, application.id, application.job_id)
+  const todosQuery = useQuery({
+    queryKey: todosQueryKey,
+    queryFn: async () => {
       const requests = [getTodos(accessToken, { application_id: application.id, limit: 100, sort: 'due_at', order: 'asc' })]
       if (application.job_id) requests.push(getTodos(accessToken, { job_id: application.job_id, limit: 100, sort: 'due_at', order: 'asc' }))
       const responses = await Promise.all(requests)
       const unique = new Map(responses.flatMap((response) => response.items).map((todo) => [todo.id, todo]))
-      setTodos([...unique.values()].sort((a, b) => {
+      return [...unique.values()].sort((a, b) => {
         if (a.is_completed !== b.is_completed) return a.is_completed ? 1 : -1
         if (!a.due_at && !b.due_at) return a.created_at.localeCompare(b.created_at)
         if (!a.due_at) return 1
         if (!b.due_at) return -1
         return new Date(a.due_at) - new Date(b.due_at)
-      }))
-    } catch (requestError) {
-      setError(requestError.message)
-    } finally {
-      setLoading(false)
-    }
-  }, [accessToken, application.id])
-
-  useEffect(() => { load() }, [load])
+      })
+    },
+    enabled: Boolean(accessToken && user?.id && application.id),
+  })
+  const todos = todosQuery.data ?? []
+  const loading = todosQuery.isPending
+  const error = actionError || todosQuery.error?.message || ''
 
   function openCreate() {
     setEditingId(null)
@@ -66,7 +66,7 @@ function PreparationTodoBox({ accessToken, application }) {
       if (editingId) await updateTodo(accessToken, editingId, payload)
       else await createTodo(accessToken, payload)
       setModalOpen(false)
-      await load()
+      await todosQuery.refetch()
     } catch (requestError) {
       setFormError(requestError.message)
     } finally {
@@ -76,15 +76,19 @@ function PreparationTodoBox({ accessToken, application }) {
 
   async function toggle(todo) {
     setActionId(todo.id)
-    try { await updateTodo(accessToken, todo.id, { is_completed: !todo.is_completed }); await load() }
-    catch (requestError) { setError(requestError.message) }
+    setActionError('')
+    await queryClient.cancelQueries({ queryKey: todosQueryKey })
+    const previous = queryClient.getQueryData(todosQueryKey)
+    queryClient.setQueryData(todosQueryKey, (current = []) => current.map((item) => item.id === todo.id ? { ...item, is_completed: !item.is_completed } : item))
+    try { await updateTodo(accessToken, todo.id, { is_completed: !todo.is_completed }); await todosQuery.refetch() }
+    catch (requestError) { queryClient.setQueryData(todosQueryKey, previous); setActionError(requestError.message) }
     finally { setActionId(null) }
   }
 
   async function remove() {
     setActionId(deleteTarget.id)
-    try { await deleteTodo(accessToken, deleteTarget.id); setDeleteTarget(null); await load() }
-    catch (requestError) { setError(requestError.message); setDeleteTarget(null) }
+    try { await deleteTodo(accessToken, deleteTarget.id); setDeleteTarget(null); await todosQuery.refetch() }
+    catch (requestError) { setActionError(requestError.message); setDeleteTarget(null) }
     finally { setActionId(null) }
   }
 

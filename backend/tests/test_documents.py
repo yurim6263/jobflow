@@ -11,6 +11,7 @@ from app.routers.documents import get_documents_service
 
 DOC_ID = UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
 USER_ID = UUID("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
+APPLICATION_ID = UUID("dddddddd-dddd-4ddd-8ddd-dddddddddddd")
 
 
 def sample_document(detail=False):
@@ -31,8 +32,10 @@ class DocumentsApiTests(unittest.TestCase):
 
     def test_list_documents(self):
         self.service.list.return_value = ([sample_document()], 1)
-        response = self.client.get("/documents?document_type=cover_letter")
+        response = self.client.get(f"/documents?document_type=cover_letter&sort=work_needed&order=asc&application_id={APPLICATION_ID}")
         self.assertEqual(response.status_code, 200); self.assertEqual(response.json()["total"], 1)
+        self.assertEqual(self.service.list.call_args.args[3], "work_needed")
+        self.assertEqual(self.service.list.call_args.args[7], APPLICATION_ID)
 
     def test_create_document(self):
         self.service.create.return_value = sample_document()

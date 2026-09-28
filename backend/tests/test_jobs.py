@@ -1,6 +1,7 @@
 """Jobs API의 CRUD, 입력 검증, 사용자 토큰 적용을 검사합니다."""
 
 import unittest
+from types import SimpleNamespace
 from unittest.mock import Mock
 from uuid import UUID
 
@@ -9,6 +10,7 @@ from fastapi.testclient import TestClient
 from app.core.supabase import get_user_supabase_client
 from app.main import app
 from app.routers.jobs import get_jobs_service
+from app.services.jobs import JobsService
 
 JOB_ID = UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
 USER_ID = UUID("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
@@ -114,6 +116,57 @@ class JobsAuthenticationTests(unittest.TestCase):
         self.assertEqual(
             client.postgrest.headers.get("authorization"),
             "Bearer test-user-token",
+        )
+
+
+class JobsServiceTests(unittest.TestCase):
+    def test_deadline_sort_keeps_expired_jobs_after_upcoming_and_undated_jobs(self) -> None:
+        upcoming_query = Mock()
+        undated_query = Mock()
+        expired_query = Mock()
+        for query in (upcoming_query, undated_query, expired_query):
+            query.gte.return_value = query
+            query.is_.return_value = query
+            query.lt.return_value = query
+            query.order.return_value = query
+            query.range.return_value = query
+
+        upcoming_query.execute.return_value = SimpleNamespace(
+            data=[{"id": "upcoming-2"}], count=2
+        )
+        undated_query.execute.return_value = SimpleNamespace(
+            data=[{"id": "undated"}], count=1
+        )
+        expired_query.execute.return_value = SimpleNamespace(
+            data=[{"id": "expired-1"}, {"id": "expired-2"}], count=2
+        )
+
+        service = object.__new__(JobsService)
+        service._build_list_query = Mock(
+            side_effect=[upcoming_query, undated_query, expired_query]
+        )
+
+        items, total = service._list_by_relevant_deadline(
+            search=None,
+            application_status=None,
+            is_favorite=None,
+            limit=4,
+            offset=1,
+        )
+
+        self.assertEqual(
+            [item["id"] for item in items],
+            ["upcoming-2", "undated", "expired-1", "expired-2"],
+        )
+        self.assertEqual(total, 5)
+        upcoming_query.gte.assert_called_once()
+        undated_query.is_.assert_called_once_with("deadline", "null")
+        expired_query.lt.assert_called_once()
+        upcoming_query.order.assert_called_once_with(
+            "deadline", desc=False, nullsfirst=False
+        )
+        expired_query.order.assert_called_once_with(
+            "deadline", desc=True, nullsfirst=False
         )
 
 

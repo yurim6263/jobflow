@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
 
@@ -9,6 +10,7 @@ from fastapi import HTTPException
 
 from app.core.supabase import get_user_supabase_client
 from app.models.interview import InterviewCreate, InterviewQuestionCreate, InterviewQuestionUpdate, InterviewUpdate
+from app.services.interview_ai import generate_interview_feedback, generate_mock_questions
 
 
 class InterviewsService:
@@ -39,8 +41,11 @@ class InterviewsService:
         return items
 
     def list(self, *, search: str | None, stage: str | None, status: str | None,
-             result: str | None, limit: int, offset: int) -> tuple[list[dict[str, Any]], int]:
+             result: str | None, application_id: UUID | None = None,
+             limit: int, offset: int) -> tuple[list[dict[str, Any]], int]:
         query = self.client.table("interviews").select("*", count="exact")
+        if application_id:
+            query = query.eq("application_id", str(application_id))
         if search:
             safe = search.replace("%", "\\%").replace("_", "\\_")
             apps = self.client.table("applications").select("id").or_(
@@ -125,3 +130,64 @@ class InterviewsService:
                 "id", str(question_id)
             ).eq("interview_id", str(interview_id)).execute()
         return True
+
+    def _ai_context(self, interview_id: UUID | str, document_id: UUID | str | None = None):
+        interview = self.get(interview_id)
+        if interview is None:
+            return None
+        application = interview.get("application") or {}
+        job = None
+        if application.get("job_id"):
+            job = self.client.table("jobs").select(
+                "id,company_name,position,description,required_skills,preferred_skills"
+            ).eq("id", application["job_id"]).maybe_single().execute().data
+        selected_document_id = document_id or interview.get("ai_document_id")
+        document = None
+        document_items = []
+        if selected_document_id:
+            document = self.client.table("documents").select(
+                "id,title,document_type,job_id,application_id,status"
+            ).eq("id", str(selected_document_id)).maybe_single().execute().data
+            if document is None:
+                raise HTTPException(status_code=404, detail="선택한 지원 문서를 찾을 수 없습니다.")
+            document_items = self.client.table("document_items").select(
+                "id,prompt,answer,sort_order"
+            ).eq("document_id", str(selected_document_id)).order("sort_order").execute().data
+        return interview, job, document, document_items
+
+    def generate_mock(self, interview_id: UUID, document_id: UUID, question_count: int) -> dict[str, Any] | None:
+        context = self._ai_context(interview_id, document_id)
+        if context is None:
+            return None
+        interview, job, document, document_items = context
+        if job is None:
+            raise HTTPException(status_code=400, detail="AI 모의면접을 생성하려면 지원 기록에 채용공고를 연결해주세요.")
+        if document is None or not any((item.get("answer") or "").strip() for item in document_items):
+            raise HTTPException(status_code=400, detail="내용이 작성된 이력서 또는 자기소개서를 선택해주세요.")
+        questions = generate_mock_questions(interview, job, document, document_items, question_count)
+        self.client.table("interview_questions").delete().eq("interview_id", str(interview_id)).eq("source", "ai_mock").execute()
+        rows = [{
+            "interview_id": str(interview_id), "user_id": self.user_id,
+            "question": item["question"], "answer": None, "notes": None, "sort_order": index,
+            "source": "ai_mock", "ai_intent": item["intent"], "ai_answer_guide": item["answer_guide"],
+        } for index, item in enumerate(questions)]
+        self.client.table("interview_questions").insert(rows).execute()
+        self.client.table("interviews").update({"ai_document_id": str(document_id)}).eq("id", str(interview_id)).execute()
+        return self.get(interview_id)
+
+    def generate_feedback(self, interview_id: UUID, document_id: UUID | None = None) -> dict[str, Any] | None:
+        context = self._ai_context(interview_id, document_id)
+        if context is None:
+            return None
+        interview, job, document, document_items = context
+        actual_questions = [item for item in interview["questions"] if item.get("source", "actual") == "actual"]
+        has_answer = any((item.get("answer") or "").strip() for item in actual_questions)
+        has_reflection = any((interview.get(key) or "").strip() for key in ("interviewer_notes", "atmosphere", "strengths", "weaknesses", "improvements", "overall_notes"))
+        if not has_answer and not has_reflection:
+            raise HTTPException(status_code=400, detail="실제 면접 질문·답변 또는 면접 복기 내용을 먼저 기록해주세요.")
+        feedback = generate_interview_feedback(interview, job, document, document_items, actual_questions)
+        values = {"ai_feedback": feedback, "ai_feedback_generated_at": datetime.now(timezone.utc).isoformat()}
+        if document_id:
+            values["ai_document_id"] = str(document_id)
+        self.client.table("interviews").update(values).eq("id", str(interview_id)).execute()
+        return self.get(interview_id)
